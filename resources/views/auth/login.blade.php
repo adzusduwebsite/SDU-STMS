@@ -43,8 +43,21 @@
                 </p>
             </div>
 
+            @if (session('status'))
+                <p class="mb-4 rounded-md bg-green-50 px-3 py-2 text-xs font-medium text-green-700" role="status">
+                    {{ session('status') }}
+                </p>
+            @endif
+
+            @if ($errors->any())
+                <p class="mb-4 rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
+                    {{ $errors->first() }}
+                </p>
+            @endif
+
             <!-- Login Form -->
-            <form id="loginForm" class="space-y-[18px] text-left" novalidate>
+            <form id="loginForm" class="space-y-[18px] text-left" method="POST" action="{{ route('login.submit') }}" novalidate>
+                @csrf
 
                 <!-- Email -->
                 <div>
@@ -126,6 +139,10 @@
                 </button>
 
             </form>
+
+            <p class="mt-3 text-[10px] leading-snug text-slate-500">
+                Your personal data is protected under the Data Privacy Act of 2012 (RA 10173) and will only be used for SDU-STMS records.
+            </p>
 
             <!-- Footer -->
             <div class="mt-[25px] text-sm text-[#444]">
@@ -264,8 +281,6 @@
         });
 
         form.addEventListener('submit', function (event) {
-            event.preventDefault();
-
             let firstInvalid = null;
 
             Object.values(fields).forEach((field) => {
@@ -277,8 +292,8 @@
             });
 
             if (firstInvalid) {
+                event.preventDefault();
                 firstInvalid.focus();
-                return;
             }
         });
     </script>

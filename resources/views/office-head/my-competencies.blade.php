@@ -32,6 +32,7 @@
 
 @section('content')
     @php
+        if (false) {
         $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
 
         // Single sample competency so the layout can be previewed.
@@ -69,6 +70,10 @@
                 'label' => 'Competency',
                 'accent' => 'from-[#10B981] to-[#34D399]',
             ];
+        }
+        $typeStyles = $typeStyles ?? static fn (string $type): array => $type === 'knowledge'
+            ? ['badge' => 'bg-[#E0E7FF] text-[#3730A3] ring-[#6366F1]/20', 'icon' => 'book-open', 'label' => 'Knowledge', 'accent' => 'from-[#6366F1] to-[#818CF8]']
+            : ['badge' => 'bg-[#EDE9FE] text-[#6D28D9] ring-[#8B5CF6]/20', 'icon' => 'award', 'label' => 'Competency', 'accent' => 'from-[#10B981] to-[#34D399]'];
     @endphp
 
     <!-- Header -->
@@ -112,10 +117,17 @@
                         Competencies
                     </h3>
                     <div class="mt-2 flex flex-wrap gap-2">
-                        <span class="inline-flex items-center gap-1 rounded-full bg-[#10B981] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                            <i data-lucide="award" class="h-3 w-3" aria-hidden="true"></i>
-                            Leadership
-                        </span>
+                        @forelse ($competencyTags ?? [] as $tag)
+                            <span class="inline-flex items-center gap-1 rounded-full bg-[#10B981] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                                <i data-lucide="award" class="h-3 w-3" aria-hidden="true"></i>
+                                {{ $tag }}
+                            </span>
+                        @empty
+                            <p class="flex items-center gap-1.5 text-[11px] text-slate-400">
+                                <i data-lucide="info" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                No competency tags yet.
+                            </p>
+                        @endforelse
                     </div>
                 </section>
 
@@ -123,10 +135,17 @@
                     <h3 id="knowledge-areas-heading" class="text-[12px] font-bold text-[#1B2559]">
                         Knowledge areas
                     </h3>
-                    <p class="mt-2 flex items-center gap-1.5 text-[11px] text-slate-400">
-                        <i data-lucide="info" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        No knowledge-area tags yet.
-                    </p>
+                    @forelse ($knowledgeTags ?? [] as $tag)
+                        <span class="mr-2 mt-2 inline-flex items-center gap-1 rounded-full bg-[#4318FF] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                            <i data-lucide="book-open" class="h-3 w-3" aria-hidden="true"></i>
+                            {{ $tag }}
+                        </span>
+                    @empty
+                        <p class="mt-2 flex items-center gap-1.5 text-[11px] text-slate-400">
+                            <i data-lucide="info" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                            No knowledge-area tags yet.
+                        </p>
+                    @endforelse
                 </section>
             </div>
 

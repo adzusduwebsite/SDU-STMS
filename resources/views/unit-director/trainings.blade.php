@@ -8,6 +8,7 @@
 
 @section('content')
     @php
+        if (false) {
         $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'SDU'));
         $displayName = auth()->user()?->name ?? 'Unit Director';
 
@@ -53,6 +54,7 @@
                 'files_summary' => '3 files (1 Document, 2 Images)',
             ],
         ];
+        }
     @endphp
 
     <!-- Header -->
@@ -296,6 +298,8 @@
                         @foreach ($trainings as $training)
                             <tr
                                 data-training-row
+                                data-id="{{ $training['id'] }}"
+                                data-files-items="{{ e(json_encode($training['files'])) }}"
                                 data-title="{{ $training['title'] }}"
                                 data-date="{{ $training['date'] }}"
                                 data-start="{{ $training['start_date'] }}"
@@ -746,6 +750,11 @@
                         <span id="detailFileCount" class="rounded-full bg-[#EAE7FF] px-2 py-0.5 text-[10px] font-bold text-[#4318FF]"></span>
                     </h3>
                     <div id="detailCertificateFiles" class="mt-3 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white"></div>
+
+                    <form id="trainingCertificateForm" class="mt-3 flex flex-wrap items-center gap-2" enctype="multipart/form-data">
+                        <input type="file" id="trainingCertificateFile" name="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" class="text-[11px] text-[#1B2559]" required>
+                        <button type="submit" class="rounded-lg bg-[#10B981] px-3 py-2 text-[11px] font-bold text-white hover:bg-[#059669]">Upload certificate</button>
+                    </form>
                 </section>
             </div>
         </div>
@@ -989,6 +998,10 @@
             /* ------------------------------------------------------------
                Helpers.
             ------------------------------------------------------------ */
+            const csrfToken = @json(csrf_token());
+            const trainingBaseUrl = @json(url('unit-director/trainings'));
+            let detailTrainingId = null;
+
             const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
                 '&': '&amp;',
                 '<': '&lt;',
@@ -1027,53 +1040,33 @@
                     setText('detailDescription', row.dataset.description);
                     setText('detailCreated', row.dataset.created);
 
-                    const filesSummary = row.dataset.files || '';
-                    const fileCountMatch = filesSummary.match(/(\d+)\s*files?/i);
-                    const fileCount = fileCountMatch ? Number(fileCountMatch[1]) : 0;
-                    const fileTitle = String(row.dataset.title || 'Training')
-                        .replace(/[^a-z0-9]+/gi, '_')
-                        .replace(/^_+|_+$/g, '');
+                    detailTrainingId = row.dataset.id;
 
-                    setText('detailFileCount', `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`);
+                    let files = [];
+                    try { files = JSON.parse(row.dataset.filesItems || '[]'); } catch (e) { files = []; }
+
+                    setText('detailFileCount', `${files.length} ${files.length === 1 ? 'file' : 'files'}`);
 
                     const certificateFiles = document.getElementById('detailCertificateFiles');
 
                     if (certificateFiles) {
-                        const fileTypes = fileCount >= 3
-                            ? [
-                                { name: `${fileTitle}_Certificate.docx`, type: 'Word Document', icon: 'file-text', color: '#3B82F6' },
-                                { name: `${fileTitle}_EventPhoto1.png`, type: 'Image', icon: 'image', color: '#C026D3' },
-                                { name: `${fileTitle}_EventPhoto2.png`, type: 'Image', icon: 'image', color: '#059669' },
-                            ]
-                            : fileCount === 2
-                                ? [
-                                    { name: `${fileTitle}_Certificate.pdf`, type: 'PDF Document', icon: 'file-text', color: '#EF4444' },
-                                    { name: `${fileTitle}_EventPhoto.png`, type: 'Image', icon: 'image', color: '#059669' },
-                                ]
-                                : fileCount === 1
-                                    ? [{ name: `${fileTitle}_Certificate.pdf`, type: 'PDF Document', icon: 'file-text', color: '#EF4444' }]
-                                    : [];
-
-                        certificateFiles.innerHTML = fileTypes.map((file) => `
-                            <div class="flex min-w-0 items-center gap-3 px-3 py-2">
-                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white" style="background-color: ${file.color}">
-                                    <i data-lucide="${file.icon}" class="h-4 w-4" aria-hidden="true"></i>
-                                </span>
-                                <div class="min-w-0 flex-1">
-                                    <p class="break-all text-[11px] font-semibold leading-snug text-[#1B2559]">${escapeHtml(file.name)}</p>
-                                    <p class="text-[10px] text-slate-500">${escapeHtml(file.type)}</p>
+                        certificateFiles.innerHTML = files.length
+                            ? files.map((file) => `
+                                <div class="flex min-w-0 items-center gap-3 px-3 py-2">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white" style="background-color: #3B82F6">
+                                        <i data-lucide="file-text" class="h-4 w-4" aria-hidden="true"></i>
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="break-all text-[11px] font-semibold leading-snug text-[#1B2559]">${escapeHtml(file.name)}</p>
+                                        <p class="text-[10px] text-slate-500">${escapeHtml(file.type || 'File')}</p>
+                                    </div>
+                                    <a href="${escapeHtml(file.url || '#')}" target="_blank" rel="noopener" aria-label="Open ${escapeHtml(file.name)}"
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-[#1B2559] transition hover:bg-[#EEF2FF]">
+                                        <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
+                                    </a>
                                 </div>
-                                <button
-                                    type="button"
-                                    aria-label="Download ${escapeHtml(file.name)}"
-                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200
-                                           text-[#1B2559] transition hover:bg-[#EEF2FF] focus:outline-none
-                                           focus-visible:ring-2 focus-visible:ring-[#4318FF]/30"
-                                >
-                                    <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                        `).join('');
+                            `).join('')
+                            : '<div class="px-3 py-3 text-[11px] text-slate-500">No certificates uploaded yet.</div>';
 
                         if (window.lucide) {
                             window.lucide.createIcons();
@@ -1094,13 +1087,28 @@
                 });
             });
 
-            document.getElementById('confirmDeleteTrainingButton')?.addEventListener('click', () => {
-                pendingDeleteRow?.remove();
-                pendingDeleteRow = null;
+            document.getElementById('confirmDeleteTrainingButton')?.addEventListener('click', async () => {
+                if (!pendingDeleteRow) return;
 
-                closeModal(document.getElementById('deleteTrainingModal'));
-                applyFilters();
-                showToast('Training record deleted.');
+                try {
+                    const response = await fetch(`${trainingBaseUrl}/${pendingDeleteRow.dataset.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to delete training record.');
+                        return;
+                    }
+
+                    pendingDeleteRow.remove();
+                    pendingDeleteRow = null;
+                    closeModal(document.getElementById('deleteTrainingModal'));
+                    applyFilters();
+                    showToast(data.message || 'Training record deleted.');
+                } catch (error) {
+                    showToast('Unable to delete training record.');
+                }
             });
 
             /* ------------------------------------------------------------
@@ -1186,69 +1194,62 @@
             /* ------------------------------------------------------------
                Add / edit submit (frontend only).
             ------------------------------------------------------------ */
-            trainingForm?.addEventListener('submit', (event) => {
+            trainingForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
-                if (editingRow) {
-                    const start = document.getElementById('trainingStartDate')?.value ?? '';
-                    const end = document.getElementById('trainingEndDate')?.value ?? '';
-                    const startDisplay = formatDisplayDate(start) || start;
-                    const endDisplay = formatDisplayDate(end) || end;
+                const formData = new FormData(trainingForm);
+                const editingId = editingRow?.dataset.id;
+                const url = editingId ? `${trainingBaseUrl}/${editingId}` : trainingBaseUrl;
+                if (editingId) formData.append('_method', 'PUT');
 
-                    const title = document.getElementById('trainingName')?.value.trim() ?? '';
-                    const venue = document.getElementById('trainingVenue')?.value.trim() ?? '';
-                    const nature = document.getElementById('trainingNature')?.value ?? '';
-                    const scope = document.getElementById('trainingScope')?.value ?? '';
-                    const category = document.getElementById('trainingCategory')?.value ?? '';
-                    const type = document.getElementById('trainingRecordType')?.value ?? '';
-                    const description = document.getElementById('trainingDescription')?.value.trim() ?? '';
-                    const dateText = startDisplay && endDisplay && startDisplay !== endDisplay
-                        ? `${startDisplay} - ${endDisplay}`
-                        : (startDisplay || endDisplay || '');
-                    const roleText = [...trainingForm.querySelectorAll('input[name="roles[]"]:checked')]
-                        .map((input) => input.value)
-                        .join(', ');
-
-                    const cells = editingRow.querySelectorAll('td');
-                    const setCell = (index, value) => {
-                        if (cells[index]) cells[index].textContent = value;
-                    };
-
-                    setCell(0, title);
-                    setCell(1, dateText);
-                    setCell(2, roleText);
-                    setCell(3, type);
-                    setCell(4, category);
-                    setCell(5, venue);
-
-                    Object.assign(editingRow.dataset, {
-                        title,
-                        date: dateText,
-                        start: startDisplay,
-                        end: endDisplay,
-                        role: roleText,
-                        type,
-                        category,
-                        venue,
-                        nature,
-                        scope,
-                        description,
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
                     });
+                    const data = await response.json().catch(() => ({}));
 
-                    resetTrainingForm();
-                    closeModal(document.getElementById('addTrainingModal'));
-
-                    if (typeof applyFilters === 'function') {
-                        applyFilters();
+                    if (!response.ok) {
+                        const firstError = Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save training record.';
+                        showToast(firstError);
+                        return;
                     }
 
-                    showToast('Training record updated.');
-                    return;
+                    const wasEditing = Boolean(editingId);
+                    resetTrainingForm();
+                    closeModal(document.getElementById('addTrainingModal'));
+                    showToast(data.message || (wasEditing ? 'Training record updated.' : 'Training saved to your records.'));
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to save training record.');
                 }
+            });
 
-                resetTrainingForm();
-                closeModal(document.getElementById('addTrainingModal'));
-                showToast('Training saved to your records.');
+            document.getElementById('trainingCertificateForm')?.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const fileInput = document.getElementById('trainingCertificateFile');
+                if (!detailTrainingId || !fileInput?.files?.length) return;
+
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+
+                try {
+                    const response = await fetch(`${trainingBaseUrl}/${detailTrainingId}/certificate`, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to upload certificate.');
+                        return;
+                    }
+                    showToast(data.message || 'Certificate uploaded successfully.');
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to upload certificate.');
+                }
             });
 
             /* ------------------------------------------------------------

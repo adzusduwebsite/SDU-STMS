@@ -1,6 +1,7 @@
 @extends('layouts.unit-director')
 
 @php
+    if (false) {
     $academicYears = ['2025-2026', '2026-2027', '2024-2025'];
 
     $trainingPool = [
@@ -111,6 +112,7 @@
 
         $office['trainings'] = $officeTrainings;
         $offices[$officeIndex] = $office;
+    }
     }
 @endphp
 

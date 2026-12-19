@@ -8,6 +8,7 @@
 
 @section('content')
     @php
+        if (false) {
         $academicYears = ['2025-2026', '2026-2027', '2024-2025'];
 
         $primaryStats = [
@@ -100,6 +101,7 @@
             'organizing' => [],
             'speaking' => [],
         ];
+        }
     @endphp
 
             <!-- Header -->
@@ -194,9 +196,9 @@
                                 <p
                                     class="shrink-0 text-[30px] font-bold leading-none"
                                     style="color: {{ $stat['color'] }}"
-                                    title="No records yet"
+                                    title="Total records"
                                 >
-                                    0
+                                    {{ $stat['count'] ?? 0 }}
                                 </p>
                             </{{ $cardTag }}>
                         @endforeach
@@ -241,9 +243,9 @@
                                 <p
                                     class="shrink-0 text-[30px] font-bold leading-none"
                                     style="color: {{ $stat['color'] }}"
-                                    title="No records yet"
+                                    title="Total events"
                                 >
-                                    0
+                                    {{ $stat['count'] ?? 0 }}
                                 </p>
                             </article>
                         @endforeach
@@ -316,7 +318,7 @@
                                         style="background-color: {{ $item['color'] }}"
                                     ></span>
                                     <span class="truncate">
-                                        <span class="font-bold">{{ $item['label'] }}:</span> 0
+                                        <span class="font-bold">{{ $item['label'] }}:</span> {{ $item['count'] ?? 0 }}
                                     </span>
                                 </div>
                             @endforeach

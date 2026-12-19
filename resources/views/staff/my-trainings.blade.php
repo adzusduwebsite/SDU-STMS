@@ -8,6 +8,7 @@
 
 @section('content')
     @php
+        if (false) {
         $trainings = [[
             'title' => 'Volunteer Coordination Fundamentals',
             'date' => 'Aug 3, 2026 - Aug 12, 2026',
@@ -67,6 +68,7 @@
             'Environmental Policy Basics',
             'Records Management',
         ];
+        }
     @endphp
 
     <!-- Header -->
@@ -323,6 +325,8 @@
                         @forelse ($trainings as $training)
                             <tr
                                 data-training-preview-row
+                                data-id="{{ $training['id'] }}"
+                                data-files-items="{{ e(json_encode($training['files'])) }}"
                                 data-title="{{ $training['title'] }}"
                                 data-date="{{ $training['date'] }}"
                                 data-start="{{ $training['start_date'] }}"
@@ -353,7 +357,7 @@
                                     <div class="flex flex-nowrap items-center justify-end gap-1.5 pr-3">
                                         <button
                                             type="button"
-                                            data-modal-open="trainingDetailsModal"
+                                            data-view-training
                                             aria-label="View training details"
                                             title="View training details"
                                             class="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#4318FF] px-2.5 py-2
@@ -377,7 +381,7 @@
 
                                         <button
                                             type="button"
-                                            data-modal-open="deleteTrainingModal"
+                                            data-delete-training
                                             class="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#EF4444] px-2.5 py-2
                                                    text-[11px] font-bold leading-none text-white shadow-sm transition hover:bg-[#DC2626]
                                                    focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EF4444]/40"
@@ -432,11 +436,54 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
-                                    No pending assignments yet.
-                                </td>
-                            </tr>
+                            @forelse ($activeAssignedToMe ?? [] as $assigned)
+                                <tr class="border-t border-slate-100 align-top">
+                                    <td class="px-3 py-3 text-[11px] font-bold text-[#1B2559]">
+                                        <div>{{ $assigned['title'] }}</div>
+                                        <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold
+                                            @if ($assigned['status_key'] === 'overdue') bg-red-100 text-red-700
+                                            @elseif ($assigned['status_key'] === 'awaiting_certificate') bg-indigo-100 text-indigo-700
+                                            @else bg-amber-100 text-amber-800 @endif">
+                                            {{ $assigned['status_label'] }}
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['venue'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['category'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['role'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['start_date'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['end_date'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] leading-snug text-slate-600">{{ $assigned['description'] }}</td>
+                                    <td class="no-print px-3 py-3">
+                                        <div class="flex flex-col gap-1.5">
+                                            @if ($assigned['can_mark_done'])
+                                                <form method="POST" action="{{ route('staff.assignments.mark-done', ['assignee' => $assigned['id']]) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full rounded-md bg-[#4318FF] px-2 py-1.5 text-[10px] font-bold text-white hover:bg-[#3510D6]">Mark as done</button>
+                                                </form>
+                                            @endif
+                                            @if ($assigned['can_upload'])
+                                                <form method="POST" action="{{ route('staff.assignments.certificate', ['assignee' => $assigned['id']]) }}" enctype="multipart/form-data" class="space-y-1">
+                                                    @csrf
+                                                    <input type="file" name="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required class="w-full text-[9px] text-[#1B2559]">
+                                                    <button type="submit" class="w-full rounded-md bg-[#10B981] px-2 py-1.5 text-[10px] font-bold text-white hover:bg-[#059669]">Upload certificate</button>
+                                                </form>
+                                            @endif
+                                            @if ($assigned['can_cancel'])
+                                                <form method="POST" action="{{ route('staff.assignments.cancel', ['assignee' => $assigned['id']]) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full rounded-md bg-slate-100 px-2 py-1.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200">Cancel</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
+                                        No pending assignments yet.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -459,11 +506,30 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
-                                    No completed assignments yet.
-                                </td>
-                            </tr>
+                            @forelse ($completedAssignedToMe ?? [] as $assigned)
+                                <tr class="border-t border-slate-100 align-top">
+                                    <td class="px-3 py-3 text-[11px] font-bold text-[#1B2559]">{{ $assigned['title'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['venue'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['category'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['role'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['start_date'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['end_date'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] leading-snug text-slate-600">{{ $assigned['description'] }}</td>
+                                    <td class="no-print px-3 py-3">
+                                        @if (! empty($assigned['certificate']))
+                                            <a href="{{ $assigned['certificate']['url'] }}" target="_blank" rel="noopener" class="inline-flex rounded-md bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">View certificate</a>
+                                        @else
+                                            <span class="text-[10px] font-semibold text-slate-400">Completed</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
+                                        No completed assignments yet.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -485,14 +551,41 @@
                 Certificate of completion files per training/event.
             </p>
 
-            <div class="mt-4 flex min-h-20 flex-col items-center justify-center text-center">
-                <h3 class="text-[14px] font-bold text-[#1B2559]">
-                    No uploaded certificates yet
-                </h3>
-                <p class="mt-1 text-[13px] leading-snug text-slate-500">
-                    Upload your certificate of completion from the Assigned Trainings tab.
-                </p>
-            </div>
+            @if (! empty($uploadedFiles))
+                <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full min-w-[600px] border-collapse text-left">
+                        <thead class="bg-[#F4F7FE]">
+                            <tr>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">File</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Source</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Uploaded</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($uploadedFiles as $file)
+                                <tr class="border-t border-slate-100">
+                                    <td class="px-3 py-2.5 text-[11px] font-semibold text-[#1B2559]">{{ $file['name'] }}</td>
+                                    <td class="px-3 py-2.5 text-[11px] text-slate-600">{{ $file['source'] }}</td>
+                                    <td class="px-3 py-2.5 text-[11px] text-slate-500">{{ $file['uploaded_at'] }}</td>
+                                    <td class="px-3 py-2.5">
+                                        <a href="{{ $file['url'] }}" target="_blank" rel="noopener" class="rounded-md bg-[#EEF2FF] px-2 py-1 text-[10px] font-bold text-[#1A237E]">Open</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="mt-4 flex min-h-20 flex-col items-center justify-center text-center">
+                    <h3 class="text-[14px] font-bold text-[#1B2559]">
+                        No uploaded certificates yet
+                    </h3>
+                    <p class="mt-1 text-[13px] leading-snug text-slate-500">
+                        Upload your certificate of completion from the Assigned Trainings tab.
+                    </p>
+                </div>
+            @endif
         </section>
     </main>
 
@@ -703,7 +796,7 @@
         </div>
     </div>
 
-    @if ($trainingPreview)
+    @if (false)
         <div
             id="trainingDetailsModal"
             data-modal
@@ -882,6 +975,20 @@
         </div>
     @endif
 
+    <div id="staffTrainingDetailsModal" data-modal role="dialog" aria-modal="true" aria-hidden="true" class="no-print pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 opacity-0 transition-opacity duration-200">
+        <div data-modal-panel class="max-h-[90vh] w-full max-w-2xl scale-95 overflow-y-auto rounded-2xl border-[4px] border-[#1A237E] bg-white p-6 shadow-xl transition-transform duration-200">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="staffDetailTitle" class="text-[18px] font-bold text-[#1B2559]">Training details</h2>
+                <button type="button" data-modal-close class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close details"><i data-lucide="x" class="h-5 w-5"></i></button>
+            </div>
+            <div id="staffDetailBody" class="mt-4 space-y-3 text-[12px] text-[#1B2559]"></div>
+            <form id="staffTrainingCertificateForm" class="mt-4 flex flex-wrap items-center gap-2" enctype="multipart/form-data">
+                <input type="file" id="staffTrainingCertificateFile" name="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required class="text-[11px] text-[#1B2559]">
+                <button type="submit" class="rounded-lg bg-[#10B981] px-3 py-2 text-[11px] font-bold text-white hover:bg-[#059669]">Upload certificate</button>
+            </form>
+        </div>
+    </div>
+
     <div
         id="deleteTrainingModal"
         data-modal
@@ -955,6 +1062,10 @@
             ------------------------------------------------------------ */
             const tabs = [...document.querySelectorAll('[data-tab]')];
             const panels = [...document.querySelectorAll('[data-tab-panel]')];
+            const csrfToken = @json(csrf_token());
+            const trainingBaseUrl = @json(url('staff/trainings'));
+            let detailTrainingId = null;
+            let pendingDeleteRow = null;
 
             const setActiveTab = (tab) => {
                 tabs.forEach((item) => {
@@ -1067,6 +1178,83 @@
                 toastTimer = setTimeout(() => toast.classList.add('hidden'), 3600);
             };
 
+            const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[character]));
+
+            document.querySelectorAll('[data-view-training]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    const row = button.closest('[data-training-preview-row]');
+                    if (!row) return;
+
+                    detailTrainingId = row.dataset.id;
+                    const body = document.getElementById('staffDetailBody');
+                    const title = document.getElementById('staffDetailTitle');
+                    if (title) title.textContent = row.dataset.title || 'Training details';
+
+                    let files = [];
+                    try { files = JSON.parse(row.dataset.filesItems || '[]'); } catch (e) { files = []; }
+
+                    const info = [
+                        ['Venue', row.dataset.venue],
+                        ['Category', row.dataset.category],
+                        ['Nature', row.dataset.nature],
+                        ['Scope', row.dataset.scope],
+                        ['Start Date', row.dataset.start],
+                        ['End Date', row.dataset.end],
+                        ['Record Type', row.dataset.type],
+                        ['Role', row.dataset.role],
+                        ['Description', row.dataset.description],
+                        ['Record Created', row.dataset.created],
+                    ];
+
+                    if (body) {
+                        body.innerHTML = `<dl class="grid gap-2 sm:grid-cols-2">
+                            ${info.map(([label, value]) => `<div class="rounded-lg border border-slate-200 bg-[#FAFAFF] px-3 py-2"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500">${escapeHtml(label)}</dt><dd class="mt-0.5 text-[11px] font-semibold">${escapeHtml(value || '—')}</dd></div>`).join('')}
+                        </dl>
+                        <div class="rounded-lg border border-slate-200 bg-white p-3">
+                            <p class="text-[11px] font-bold text-[#1B2559]">Certificates (${files.length})</p>
+                            ${files.length ? `<ul class="mt-1.5 space-y-1">${files.map((file) => `<li><a class="text-[11px] font-semibold text-[#4318FF] underline" href="${escapeHtml(file.url || '#')}" target="_blank" rel="noopener">${escapeHtml(file.name)}</a></li>`).join('')}</ul>` : '<p class="mt-1 text-[11px] text-slate-500">No certificate uploaded yet.</p>'}
+                        </div>`;
+                    }
+
+                    openModal('staffTrainingDetailsModal', button);
+                });
+            });
+
+            document.querySelectorAll('[data-delete-training]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    pendingDeleteRow = button.closest('[data-training-preview-row]');
+                    openModal('deleteTrainingModal', button);
+                });
+            });
+
+            document.getElementById('staffTrainingCertificateForm')?.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const fileInput = document.getElementById('staffTrainingCertificateFile');
+                if (!detailTrainingId || !fileInput?.files?.length) return;
+
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+
+                try {
+                    const response = await fetch(`${trainingBaseUrl}/${detailTrainingId}/certificate`, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to upload certificate.');
+                        return;
+                    }
+                    showToast(data.message || 'Certificate uploaded successfully.');
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to upload certificate.');
+                }
+            });
+
             /* ------------------------------------------------------------
                Edit training: prefill the add form and update the row in place.
             ------------------------------------------------------------ */
@@ -1150,96 +1338,64 @@
             /* ------------------------------------------------------------
                Add / edit submit (frontend only).
             ------------------------------------------------------------ */
-            trainingForm?.addEventListener('submit', (event) => {
+            trainingForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
-                if (editingRow) {
-                    const start = document.getElementById('trainingStartDate')?.value ?? '';
-                    const end = document.getElementById('trainingEndDate')?.value ?? '';
-                    const startDisplay = formatDisplayDate(start) || start;
-                    const endDisplay = formatDisplayDate(end) || end;
+                const formData = new FormData(trainingForm);
+                const editingId = editingRow?.dataset.id ?? (editingRow ? editingRow.dataset.id : null);
+                const url = editingId ? `${trainingBaseUrl}/${editingId}` : trainingBaseUrl;
+                if (editingId) formData.append('_method', 'PUT');
 
-                    const title = document.getElementById('trainingName')?.value.trim() ?? '';
-                    const venue = document.getElementById('trainingVenue')?.value.trim() ?? '';
-                    const nature = document.getElementById('trainingNature')?.value ?? '';
-                    const scope = document.getElementById('trainingScope')?.value ?? '';
-                    const category = document.getElementById('trainingCategory')?.value ?? '';
-                    const type = document.getElementById('trainingRecordType')?.value ?? '';
-                    const description = document.getElementById('trainingDescription')?.value.trim() ?? '';
-                    const dateText = startDisplay && endDisplay && startDisplay !== endDisplay
-                        ? `${startDisplay} - ${endDisplay}`
-                        : (startDisplay || endDisplay || '');
-                    const roleText = [...trainingForm.querySelectorAll('input[name="roles[]"]:checked')]
-                        .map((input) => input.value)
-                        .join(', ');
-
-                    const cells = editingRow.querySelectorAll('td');
-                    const setCell = (index, value) => {
-                        if (cells[index]) cells[index].textContent = value;
-                    };
-
-                    setCell(0, title);
-                    setCell(1, dateText);
-                    setCell(2, roleText);
-                    setCell(3, type);
-                    setCell(4, category);
-                    setCell(5, venue);
-
-                    Object.assign(editingRow.dataset, {
-                        title,
-                        date: dateText,
-                        start: startDisplay,
-                        end: endDisplay,
-                        role: roleText,
-                        type,
-                        category,
-                        venue,
-                        nature,
-                        scope,
-                        description,
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
                     });
-
-                    resetTrainingForm();
-                    closeModal(document.getElementById('addTrainingModal'));
-
-                    if (typeof applyFilters === 'function') {
-                        applyFilters();
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const firstError = Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save training record.';
+                        showToast(firstError);
+                        return;
                     }
 
-                    showToast('Training record updated.');
-                    return;
+                    const wasEditing = Boolean(editingRow);
+                    resetTrainingForm();
+                    closeModal(document.getElementById('addTrainingModal'));
+                    showToast(data.message || (wasEditing ? 'Training record updated.' : 'Training saved to your records.'));
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to save training record.');
                 }
-
-                resetTrainingForm();
-                closeModal(document.getElementById('addTrainingModal'));
-                showToast('Training saved to your records.');
             });
 
-            document.getElementById('confirmDeleteTrainingButton')?.addEventListener('click', () => {
-                const tableBody = document.querySelector('#trainingsTable tbody');
-                tableBody?.querySelector('[data-training-preview-row]')?.remove();
+            document.getElementById('confirmDeleteTrainingButton')?.addEventListener('click', async () => {
+                if (!pendingDeleteRow) return;
 
-                const remainingRows = tableBody?.querySelectorAll('[data-training-preview-row]').length ?? 0;
-                const trainingCount = document.getElementById('trainingCount');
-                const trainingCountLabel = document.getElementById('trainingCountLabel');
+                try {
+                    const response = await fetch(`${trainingBaseUrl}/${pendingDeleteRow.dataset.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to delete training record.');
+                        return;
+                    }
 
-                if (trainingCount) trainingCount.textContent = String(remainingRows);
-                if (trainingCountLabel) trainingCountLabel.textContent = remainingRows === 1 ? 'training' : 'trainings';
-
-                if (tableBody && remainingRows === 0) {
-                    const emptyRow = document.createElement('tr');
-                    const emptyCell = document.createElement('td');
-
-                    emptyRow.dataset.emptyRow = '';
-                    emptyCell.colSpan = 8;
-                    emptyCell.className = 'px-4 py-10 text-center text-[13px] text-slate-500';
-                    emptyCell.textContent = 'No trainings found.';
-                    emptyRow.append(emptyCell);
-                    tableBody.append(emptyRow);
+                    pendingDeleteRow.remove();
+                    pendingDeleteRow = null;
+                    closeModal(document.getElementById('deleteTrainingModal'));
+                    const tableBody = document.querySelector('#trainingsTable tbody');
+                    const remainingRows = tableBody?.querySelectorAll('[data-training-preview-row]').length ?? 0;
+                    const trainingCount = document.getElementById('trainingCount');
+                    const trainingCountLabel = document.getElementById('trainingCountLabel');
+                    if (trainingCount) trainingCount.textContent = String(remainingRows);
+                    if (trainingCountLabel) trainingCountLabel.textContent = remainingRows === 1 ? 'training' : 'trainings';
+                    showToast(data.message || 'Training record deleted.');
+                } catch (error) {
+                    showToast('Unable to delete training record.');
                 }
-
-                lastOpener = document.querySelector('[data-modal-open="addTrainingModal"]');
-                closeModal(document.getElementById('deleteTrainingModal'));
             });
 
             /* ------------------------------------------------------------

@@ -1,6 +1,7 @@
 @extends('layouts.office-head')
 
 @php
+    if (false) {
     $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
     $office = $officeCode;
     $displayName = auth()->user()?->name ?? 'Carlos Miguel V. Tingson';
@@ -151,6 +152,7 @@
             'hover' => false,
         ],
     ];
+    }
 @endphp
 
 @section('title', 'Office Head Dashboard | SDU-STMS')
@@ -204,15 +206,15 @@
                     ></i>
                 </div>
 
-                <button
-                    type="button"
+                <a
+                    href="{{ route('office-head.trainings', ['tab' => 'assigned-to-staff', 'assign' => '1']) }}"
                     class="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5 text-[11px]
                            font-bold text-white shadow-sm transition hover:bg-[#059669] focus:outline-none
                            focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
                 >
                     <i data-lucide="calendar-plus" class="h-4 w-4" aria-hidden="true"></i>
                     Assign Training
-                </button>
+                </a>
             </div>
         </div>
     </header>

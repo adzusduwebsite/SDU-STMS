@@ -151,22 +151,6 @@
         })();
     </script>
 
-    @php
-        $notificationStaffNames = collect($staffRecords ?? [])
-            ->pluck('name')
-            ->filter()
-            ->values()
-            ->all();
-
-        if ($notificationStaffNames === []) {
-            $notificationStaffNames = [
-                'Carlos Miguel V. Tingson',
-                'Elena Mae R. Castro',
-                'Gabriel H. Luna',
-            ];
-        }
-    @endphp
-
     <!-- Send Notification modal (shared across Director pages) -->
     <div
         id="send-notification-modal"
@@ -235,8 +219,10 @@
                                        pl-3 pr-9 text-[14px] text-[#1B2559] shadow-sm transition
                                        focus:border-[#1A237E] focus:outline-none focus:ring-2 focus:ring-[#1A237E]/20"
                             >
-                                @foreach ($notificationStaffNames as $staffName)
-                                    <option value="{{ $staffName }}">{{ $staffName }}</option>
+                                @foreach ($notificationRecipients ?? [] as $recipient)
+                                    <option value="{{ $recipient->id }}">
+                                        {{ $recipient->name }} ({{ $recipient->role === 'office_head' ? 'Office Head' : 'Staff' }}, {{ $recipient->office?->code ?? 'SDU' }})
+                                    </option>
                                 @endforeach
                             </select>
 
@@ -364,9 +350,57 @@
                 }
             });
 
-            form?.addEventListener('submit', (event) => {
+            const showMiniToast = (message) => {
+                const toast = document.createElement('div');
+                toast.className = 'fixed bottom-5 right-5 z-[90] rounded-lg bg-[#1B2559] px-4 py-2 text-[12px] font-bold text-white shadow-lg';
+                toast.textContent = message;
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 3500);
+            };
+
+            form?.addEventListener('submit', async (event) => {
                 event.preventDefault();
-                close();
+
+                const title = document.getElementById('notificationTitle')?.value.trim() ?? '';
+                const message = document.getElementById('notificationMessage')?.value.trim() ?? '';
+                const specific = document.getElementById('notificationSpecific')?.value ?? '';
+                const recipientsValue = recipients?.value ?? 'all';
+
+                if (!title || !message) {
+                    showMiniToast('Enter a title and message.');
+                    return;
+                }
+
+                const payload = {
+                    recipients: recipientsValue,
+                    specific_recipient: recipientsValue === 'specific' ? specific : null,
+                    title,
+                    message,
+                };
+
+                try {
+                    const response = await fetch(@json(route('notifications.send')), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': @json(csrf_token()),
+                        },
+                        body: JSON.stringify(payload),
+                    });
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        showMiniToast(data.message || Object.values(data.errors ?? {})[0]?.[0] || 'Unable to send notification.');
+                        return;
+                    }
+
+                    form.reset();
+                    close();
+                    showMiniToast(data.message || 'Notification sent.');
+                } catch (error) {
+                    showMiniToast('Unable to send notification.');
+                }
             });
 
             // Keep Tab focus inside the open dialog.
@@ -402,6 +436,8 @@
             syncSpecificRecipient();
         })();
     </script>
+
+    <x-notification-center />
 
     @stack('scripts')
 </body>

@@ -126,6 +126,8 @@
         })();
     </script>
 
+    <x-notification-center />
+
     @stack('scripts')
 </body>
 </html>

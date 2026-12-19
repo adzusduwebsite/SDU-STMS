@@ -1,6 +1,7 @@
 @extends('layouts.unit-director')
 
 @php
+    if (false) {
     $academicYears = ['2025-2026', '2026-2027', '2024-2025'];
 
     // Frontend preview data for the Director dashboard (one sample record each).
@@ -206,6 +207,7 @@
 
     $filterClass = 'h-9 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-bold text-[#1B2559] shadow-sm '
         . 'focus:border-[#1A237E] focus:outline-none focus:ring-2 focus:ring-[#1A237E]/20';
+    }
 @endphp
 
 <!-- Dashboard Content -->
@@ -835,7 +837,7 @@
                         </thead>
                         <tbody id="requestsTableBody">
                             @foreach ($pendingAccounts as $account)
-                                <tr data-request-row data-name="{{ $account['name'] }}" class="border-t border-slate-200">
+                                <tr data-request-row data-id="{{ $account['id'] }}" data-name="{{ $account['name'] }}" class="border-t border-slate-200">
                                     <td class="whitespace-nowrap px-3 py-3 align-middle text-[13px] font-bold text-[#1B2559]">{{ $account['name'] }}</td>
                                     <td class="whitespace-nowrap px-3 py-3 align-middle text-[13px] text-[#1B2559]">{{ $account['email'] }}</td>
                                     <td class="whitespace-nowrap px-3 py-3 align-middle">
@@ -1337,22 +1339,63 @@
                 }
             });
 
-            document.getElementById('confirmApproveBtn').addEventListener('click', () => {
-                removeActiveRow();
-                closeModal(approveModal);
-                showToast('Account approved.');
+            const csrfToken = @json(csrf_token());
+            const approveUrlTemplate = @json(route('unit-director.accounts.approve', ['account' => '__ID__']));
+            const rejectUrlTemplate = @json(route('unit-director.accounts.reject', ['account' => '__ID__']));
+
+            document.getElementById('confirmApproveBtn').addEventListener('click', async () => {
+                if (!activeRow) return;
+
+                try {
+                    const response = await fetch(approveUrlTemplate.replace('__ID__', activeRow.dataset.id), {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to approve account.');
+                        return;
+                    }
+                    removeActiveRow();
+                    closeModal(approveModal);
+                    showToast(data.message || 'Account approved.');
+                } catch (error) {
+                    showToast('Unable to approve account.');
+                }
             });
 
-            document.getElementById('confirmRejectBtn').addEventListener('click', () => {
+            document.getElementById('confirmRejectBtn').addEventListener('click', async () => {
                 if (reasonInput.value.trim() === '') {
                     reasonError.classList.remove('hidden');
                     reasonInput.focus();
                     return;
                 }
+                if (!activeRow) return;
 
-                removeActiveRow();
-                closeModal(rejectModal);
-                showToast('Request rejected.');
+                try {
+                    const response = await fetch(rejectUrlTemplate.replace('__ID__', activeRow.dataset.id), {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            reason: 'Other',
+                            notes: reasonInput.value.trim(),
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to reject request.');
+                        return;
+                    }
+                    removeActiveRow();
+                    closeModal(rejectModal);
+                    showToast(data.message || 'Request rejected.');
+                } catch (error) {
+                    showToast('Unable to reject request.');
+                }
             });
 
             reasonInput.addEventListener('input', () => reasonError.classList.add('hidden'));

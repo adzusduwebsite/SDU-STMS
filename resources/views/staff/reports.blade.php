@@ -49,22 +49,33 @@
                                focus-visible:ring-2 focus-visible:ring-[#4318FF]/30"
                     >
                         <option value="all">All Actions</option>
-                        <option value="training-participation">Training Participation</option>
-                        <option value="certificate-submitted">Certificate Submitted</option>
-                        <option value="profile-updated">Profile Updated</option>
-                        <option value="training-completed">Training Completed</option>
+                        @foreach ($actionTypes ?? [] as $typeKey => $typeLabel)
+                            <option value="{{ $typeKey }}">{{ $typeLabel }}</option>
+                        @endforeach
                     </select>
                 </div>
 
                 <div class="flex w-full flex-wrap items-center justify-end gap-2 xl:w-auto">
                     <button
                         type="button"
+                        id="exportReportButton"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
                                text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
                                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
                     >
                         <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
                         Export CSV
+                    </button>
+
+                    <button
+                        type="button"
+                        id="exportExcelButton"
+                        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
+                               text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
+                               focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
+                    >
+                        <i data-lucide="file-spreadsheet" class="h-4 w-4" aria-hidden="true"></i>
+                        Export Excel
                     </button>
 
                     <button
@@ -92,6 +103,7 @@
 
                     <button
                         type="button"
+                        id="clearReportButton"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-200
                                bg-white px-3.5 text-[12px] font-semibold text-red-700 shadow-sm transition
                                hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30
@@ -114,11 +126,28 @@
                             <th scope="col" class="h-8 w-[14%] px-3 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Status</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr>
-                            <td colspan="5" class="px-3 py-8 text-center text-[12px] text-slate-500">
-                                No activity records yet.
-                            </td>
+                    <tbody id="staffReportBody">
+                        @forelse ($reports ?? [] as $report)
+                            <tr data-report-row data-action-type="{{ $report['type'] }}" class="border-t border-slate-100">
+                                <td class="whitespace-nowrap px-3 py-3.5 text-[11px] font-semibold text-[#1B2559]">{{ $report['date'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-3.5 text-[11px] text-slate-500">{{ $report['time'] }}</td>
+                                <td class="px-3 py-3.5">
+                                    <span class="inline-flex rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#6D28D9] ring-1 ring-inset ring-[#8B5CF6]/20">
+                                        {{ $report['action'] }}
+                                    </span>
+                                </td>
+                                <td class="px-3 py-3.5 text-[11px] leading-snug text-slate-600">{{ $report['details'] }}</td>
+                                <td class="px-3 py-3.5 text-[11px] font-semibold text-[#10B981]">Recorded</td>
+                            </tr>
+                        @empty
+                            <tr id="staffReportEmptyRow">
+                                <td colspan="5" class="px-3 py-8 text-center text-[12px] text-slate-500">
+                                    No activity records yet.
+                                </td>
+                            </tr>
+                        @endforelse
+                        <tr id="staffReportFilterEmpty" class="hidden">
+                            <td colspan="5" class="px-3 py-8 text-center text-[12px] text-slate-500">No records match the selected filter.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -179,16 +208,18 @@
                 <div class="ml-auto flex flex-wrap items-center gap-2">
                     <button
                         type="button"
+                        id="recycleRestoreAll"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#4318FF] px-3
                                text-[11px] font-bold text-white shadow-sm transition hover:bg-[#3510D6]
                                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4318FF]/40"
                     >
                         <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
-                        Restore
+                        Restore all
                     </button>
 
                     <button
                         type="button"
+                        id="recycleDeleteAll"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#EF4444] px-3
                                text-[11px] font-bold text-white shadow-sm transition hover:bg-[#DC2626]
                                focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30"
@@ -199,7 +230,7 @@
                 </div>
             </div>
 
-            <p class="mt-4 text-[11px] font-bold text-[#1B2559]">Total Items: 0</p>
+            <p id="recycleBinTotal" class="mt-4 text-[11px] font-bold text-[#1B2559]">Total Items: 0</p>
 
             <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200">
                 <table class="w-full min-w-[560px] border-collapse text-left">
@@ -211,7 +242,7 @@
                             <th scope="col" class="h-9 w-[15%] px-3 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="recycleBinBody">
                         <tr>
                             <td colspan="4" class="px-3 py-6 text-center text-[12px] text-slate-500">
                                 Recycle bin is empty
@@ -230,10 +261,45 @@
             const modal = document.getElementById('recycleBinModal');
             const openButton = document.getElementById('openRecycleBinButton');
             const closeButtons = modal?.querySelectorAll('[data-recycle-bin-close]') ?? [];
+            const csrfToken = @json(csrf_token());
+            const clearUrl = @json(route('staff.reports.clear'));
+            const recycleUrl = @json(route('staff.reports.recycle'));
+            const restoreUrlTemplate = @json(route('staff.reports.recycle.restore', ['id' => '__ID__']));
+            const deleteTrashedUrlTemplate = @json(route('staff.reports.recycle.delete', ['id' => '__ID__']));
+            const emptyRecycleUrl = @json(route('staff.reports.recycle.empty'));
+            const recycleBody = document.getElementById('recycleBinBody');
+            const recycleTotal = document.getElementById('recycleBinTotal');
+            const exportCsvUrl = @json(route('staff.reports.export', ['format' => 'csv']));
+            const exportXlsUrl = @json(route('staff.reports.export', ['format' => 'xls']));
+            const printUrl = @json(route('staff.reports.print'));
+            const activityFilter = document.getElementById('activityFilter');
+            const reportRows = [...document.querySelectorAll('[data-report-row]')];
+            const filterEmpty = document.getElementById('staffReportFilterEmpty');
             let lastOpener = null;
 
+            const applyReportFilter = () => {
+                const value = activityFilter?.value ?? 'all';
+                let visible = 0;
+                reportRows.forEach((row) => {
+                    const show = value === 'all' || row.dataset.actionType === value;
+                    row.classList.toggle('hidden', !show);
+                    if (show) visible += 1;
+                });
+                filterEmpty?.classList.toggle('hidden', visible !== 0);
+            };
+
+            activityFilter?.addEventListener('change', applyReportFilter);
+
             document.getElementById('printReportButton')?.addEventListener('click', () => {
-                window.print();
+                window.open(`${printUrl}?type=${encodeURIComponent(activityFilter?.value ?? 'all')}`, '_blank', 'noopener');
+            });
+
+            document.getElementById('exportReportButton')?.addEventListener('click', () => {
+                window.location.href = `${exportCsvUrl}?type=${encodeURIComponent(activityFilter?.value ?? 'all')}`;
+            });
+
+            document.getElementById('exportExcelButton')?.addEventListener('click', () => {
+                window.location.href = `${exportXlsUrl}?type=${encodeURIComponent(activityFilter?.value ?? 'all')}`;
             });
 
             const closeModal = () => {
@@ -245,6 +311,35 @@
                 lastOpener?.focus();
             };
 
+            const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+            const loadRecycleBin = async () => {
+                if (!recycleBody) return;
+                recycleBody.innerHTML = '<tr><td colspan="4" class="px-3 py-6 text-center text-[12px] text-slate-500">Loading...</td></tr>';
+                try {
+                    const response = await fetch(recycleUrl, { headers: { 'Accept': 'application/json' } });
+                    const data = await response.json();
+                    const items = data.items ?? [];
+                    if (recycleTotal) recycleTotal.textContent = `Total Items: ${items.length}`;
+                    if (!items.length) {
+                        recycleBody.innerHTML = '<tr><td colspan="4" class="px-3 py-6 text-center text-[12px] text-slate-500">Recycle bin is empty</td></tr>';
+                        return;
+                    }
+                    recycleBody.innerHTML = items.map((item) => `
+                        <tr class="border-t border-slate-100">
+                            <td class="px-3 py-2.5 text-[11px] text-slate-600">${escapeHtml(item.deleted_at ?? '—')}</td>
+                            <td class="px-3 py-2.5 text-[11px] font-semibold text-[#1B2559]">${escapeHtml(item.action)}</td>
+                            <td class="px-3 py-2.5 text-[11px] text-slate-600">${escapeHtml(item.details)}</td>
+                            <td class="px-3 py-2.5">
+                                <button type="button" data-recycle-restore="${item.id}" class="rounded-md bg-[#4318FF] px-2 py-1 text-[10px] font-bold text-white">Restore</button>
+                                <button type="button" data-recycle-delete="${item.id}" class="ml-1 rounded-md bg-[#EF4444] px-2 py-1 text-[10px] font-bold text-white">Delete</button>
+                            </td>
+                        </tr>`).join('');
+                } catch (error) {
+                    recycleBody.innerHTML = '<tr><td colspan="4" class="px-3 py-6 text-center text-[12px] text-red-600">Unable to load recycle bin.</td></tr>';
+                }
+            };
+
             openButton?.addEventListener('click', () => {
                 if (!modal) return;
 
@@ -253,6 +348,51 @@
                 modal.setAttribute('aria-hidden', 'false');
                 document.body.classList.add('overflow-hidden');
                 modal.querySelector('[data-recycle-bin-close]')?.focus();
+                loadRecycleBin();
+            });
+
+            modal?.addEventListener('click', async (event) => {
+                const restoreBtn = event.target.closest('[data-recycle-restore]');
+                const deleteBtn = event.target.closest('[data-recycle-delete]');
+                if (restoreBtn) {
+                    await fetch(restoreUrlTemplate.replace('__ID__', restoreBtn.dataset.recycleRestore), {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    window.location.reload();
+                } else if (deleteBtn) {
+                    await fetch(deleteTrashedUrlTemplate.replace('__ID__', deleteBtn.dataset.recycleDelete), {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    loadRecycleBin();
+                }
+            });
+
+            document.getElementById('recycleRestoreAll')?.addEventListener('click', async () => {
+                const buttons = [...recycleBody.querySelectorAll('[data-recycle-restore]')];
+                await Promise.all(buttons.map((btn) => fetch(restoreUrlTemplate.replace('__ID__', btn.dataset.recycleRestore), {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                })));
+                window.location.reload();
+            });
+
+            document.getElementById('recycleDeleteAll')?.addEventListener('click', async () => {
+                await fetch(emptyRecycleUrl, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                });
+                loadRecycleBin();
+            });
+
+            document.getElementById('clearReportButton')?.addEventListener('click', async () => {
+                const response = await fetch(clearUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    body: JSON.stringify({ type: activityFilter?.value ?? 'all' }),
+                });
+                if (response.ok) window.location.reload();
             });
 
             closeButtons.forEach((button) => {

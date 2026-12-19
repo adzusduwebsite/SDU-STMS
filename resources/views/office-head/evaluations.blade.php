@@ -19,6 +19,7 @@
 
 @section('content')
     @php
+        if (false) {
         $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
 
         $evaluations = [
@@ -31,6 +32,7 @@
                 'rating' => '',
             ],
         ];
+        }
     @endphp
 
     <!-- Header -->
@@ -136,6 +138,7 @@
                             @foreach ($evaluations as $evaluation)
                                 <tr
                                     data-evaluation-row
+                                    data-id="{{ $evaluation['id'] }}"
                                     data-title="{{ $evaluation['title'] }}"
                                     data-participants="{{ $evaluation['participants'] }}"
                                     data-feedback="{{ $evaluation['feedback'] }}"
@@ -235,7 +238,7 @@
                                focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10"
                     >
                         @foreach ($evaluations as $evaluation)
-                            <option value="{{ $evaluation['title'] }}">{{ $evaluation['title'] }}</option>
+                            <option value="{{ $evaluation['id'] }}">{{ $evaluation['title'] }} ({{ $evaluation['office'] }}, {{ $evaluation['date'] }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -258,10 +261,9 @@
                                    focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10"
                         >
                             <option value="">No rating yet</option>
-                            <option value="5">5 — Excellent</option>
-                            <option value="4">4 — Very good</option>
-                            <option value="3">3 — Good</option>
-                            <option value="2">2 — Fair</option>
+                            <option value="4">4 — Excellent</option>
+                            <option value="3">3 — Very Good</option>
+                            <option value="2">2 — Good</option>
                             <option value="1">1 — Poor</option>
                         </select>
                     </div>
@@ -333,6 +335,8 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const rows = [...document.querySelectorAll('[data-evaluation-row]')];
+            const csrfToken = @json(csrf_token());
+            const evaluationStoreUrl = @json(route('office-head.evaluations.store'));
             const modal = document.getElementById('evaluationModal');
             const modalPanel = modal?.querySelector('[data-modal-panel]');
             const modalTitle = document.getElementById('evaluationModalTitle');
@@ -419,8 +423,9 @@
                 }
 
                 if (ratingCell) {
+                    const ratingLabels = { 4: 'Excellent', 3: 'Very Good', 2: 'Good', 1: 'Poor' };
                     ratingCell.innerHTML = rating
-                        ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#B45309]">${starIcon}${escapeHtml(rating)} / 5</span>`
+                        ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#B45309]">${starIcon}${escapeHtml(rating)} / 4 — ${escapeHtml(ratingLabels[rating] ?? '')}</span>`
                         : '<span class="text-slate-400">—</span>';
                 }
             };
@@ -436,7 +441,7 @@
 
                 if (statAverage) {
                     statAverage.textContent = ratings.length
-                        ? `${(ratings.reduce((sum, value) => sum + value, 0) / ratings.length).toFixed(1)} / 5`
+                        ? `${(ratings.reduce((sum, value) => sum + value, 0) / ratings.length).toFixed(1)} / 4`
                         : '—';
                 }
             };
@@ -452,7 +457,7 @@
                     modalTitle.textContent = 'Add evaluation';
 
                     const firstUnevaluated = rows.find((row) => row.dataset.rating === '');
-                    trainingSelect.value = (firstUnevaluated ?? rows[0])?.dataset.title ?? '';
+                    trainingSelect.value = (firstUnevaluated ?? rows[0])?.dataset.id ?? '';
 
                     openModal('evaluationModal', button);
                 });
@@ -466,7 +471,7 @@
 
                     editingRow = row;
                     modalTitle.textContent = 'Edit evaluation';
-                    trainingSelect.value = row.dataset.title;
+                    trainingSelect.value = row.dataset.id;
                     trainingSelect.disabled = true;
                     participantsInput.value = row.dataset.participants ?? '';
                     feedbackInput.value = row.dataset.feedback ?? '';
@@ -477,24 +482,48 @@
                 });
             });
 
-            form?.addEventListener('submit', (event) => {
+            form?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
-                const title = trainingSelect.value;
-                const row = editingRow ?? rows.find((item) => item.dataset.title === title);
+                const row = editingRow ?? rows.find((item) => item.dataset.id === trainingSelect.value);
 
                 if (!row) return;
 
-                row.dataset.participants = participantsInput.value.trim();
-                row.dataset.feedback = feedbackInput.value.trim();
-                row.dataset.roleFeedback = roleFeedbackInput.value.trim();
-                row.dataset.rating = ratingSelect.value;
+                try {
+                    const response = await fetch(evaluationStoreUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            training_record_id: row.dataset.id,
+                            participants_responded: participantsInput.value.trim(),
+                            feedback_summary: feedbackInput.value.trim(),
+                            role_feedback: roleFeedbackInput.value.trim() || null,
+                            overall_rating: ratingSelect.value || null,
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save evaluation.');
+                        return;
+                    }
 
-                renderRow(row);
-                refreshStats();
-                closeModal(modal);
-                showToast(`Evaluation saved for ${row.dataset.title}.`);
-                editingRow = null;
+                    row.dataset.participants = participantsInput.value.trim();
+                    row.dataset.feedback = feedbackInput.value.trim();
+                    row.dataset.roleFeedback = roleFeedbackInput.value.trim();
+                    row.dataset.rating = ratingSelect.value;
+
+                    renderRow(row);
+                    refreshStats();
+                    closeModal(modal);
+                    showToast(data.message || `Evaluation saved for ${row.dataset.title}.`);
+                    editingRow = null;
+                } catch (error) {
+                    showToast('Unable to save evaluation.');
+                }
             });
 
             modal?.querySelectorAll('[data-modal-close]').forEach((button) => {

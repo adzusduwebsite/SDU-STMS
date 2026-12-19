@@ -1,6 +1,7 @@
 ﻿@extends('layouts.office-head')
 
 @php
+    if (false) {
     $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
     $displayName = auth()->user()?->name ?? 'Carlos Miguel V. Tingson';
 
@@ -334,6 +335,7 @@
             'office' => $officeCode,
             'events' => $events,
         ];
+    }
     }
 @endphp
 

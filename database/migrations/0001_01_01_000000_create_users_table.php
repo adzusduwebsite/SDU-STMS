@@ -6,19 +6,29 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('office_id')->nullable()->constrained('offices')->restrictOnDelete();
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('role', 30)->default('staff');
+            $table->string('status', 30)->default('pending');
+            $table->text('rejection_reason')->nullable();
+            $table->string('contact_number', 40)->nullable();
+            $table->string('employment_status', 60)->nullable();
+            $table->string('job_function', 120)->nullable();
+            $table->boolean('notify_email')->default(true);
+            $table->boolean('notify_system')->default(true);
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletes();
+
+            $table->index(['role', 'status']);
+            $table->index('office_id');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
@@ -37,13 +47,10 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('users');
-        Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('users');
     }
 };

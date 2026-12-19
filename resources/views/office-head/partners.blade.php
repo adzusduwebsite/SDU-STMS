@@ -1,6 +1,7 @@
 @extends('layouts.office-head')
 
 @php
+    if (false) {
     $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
 
     $partnerTypes = [
@@ -61,6 +62,7 @@
             'expires' => now()->subDays(260)->toDateString(),
         ],
     ];
+    }
 @endphp
 
 @section('title', 'Partners | SDU-STMS')
@@ -320,8 +322,8 @@
                             <label class="pt-upload" for="fieldDocs">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
                                 <strong>Choose files to attach</strong>
-                                <span>PDF, DOC or DOCX. Only file names are kept in this preview.</span>
-                                <input type="file" id="fieldDocs" accept=".pdf,.doc,.docx" multiple aria-labelledby="fieldDocsLabel">
+                                <span>PDF, DOC, DOCX, PNG, or JPG. Maximum 10 MB per file.</span>
+                                <input type="file" id="fieldDocs" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" multiple aria-labelledby="fieldDocsLabel">
                             </label>
                             <ul id="partnerFormDocs" class="pt-doc-list"></ul>
                         </div>
@@ -357,7 +359,10 @@
 
             const dataElement = $('partnerData');
             let partners = dataElement ? JSON.parse(dataElement.textContent) : [];
-            let nextId = partners.reduce((max, partner) => Math.max(max, partner.id), 0) + 1;
+            const csrfToken = @json(csrf_token());
+            const storeUrl = @json(route('office-head.partners.store'));
+            const updateUrlTemplate = @json(route('office-head.partners.update', ['partner' => '__ID__']));
+            const destroyUrlTemplate = @json(route('office-head.partners.destroy', ['partner' => '__ID__']));
 
             const state = { status: 'all', query: '', type: '', sortKey: null, sortDir: null };
             const EXPIRING_DAYS = 90;
@@ -682,6 +687,9 @@
                 viewedId = id;
                 viewOpener = opener || document.activeElement;
                 resetRemoveConfirm();
+                const editable = partner.editable !== false;
+                $('partnerRemoveButton').style.display = editable ? '' : 'none';
+                $('partnerEditButton').style.display = editable ? '' : 'none';
 
                 $('partnerViewTitle').textContent = partner.name;
                 $('partnerViewType').textContent = partner.type;
@@ -691,12 +699,13 @@
                 $('partnerViewEmail').textContent = partner.contact_email;
                 $('partnerViewEmail').href = `mailto:${partner.contact_email}`;
 
-                $('partnerViewDocs').innerHTML = partner.documents.length
-                    ? partner.documents.map((name) => `
+                const docs = partner.document_items ?? partner.documents.map((name) => ({ name, url: null }));
+                $('partnerViewDocs').innerHTML = docs.length
+                    ? docs.map((doc) => `
                         <li class="pt-doc-row">
                             ${fileIcon}
-                            <span class="pt-doc-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-                            <button type="button" class="pt-doc-btn" data-doc-open="${escapeHtml(name)}">Open</button>
+                            <span class="pt-doc-name" title="${escapeHtml(doc.name)}">${escapeHtml(doc.name)}</span>
+                            <button type="button" class="pt-doc-btn" data-doc-open="${escapeHtml(doc.url || '')}">Open</button>
                         </li>`).join('')
                     : '<li><p class="pt-doc-empty">No documents attached yet. Edit this partner to add one.</p></li>';
 
@@ -707,9 +716,10 @@
             }
 
             $('partnerViewDocs').addEventListener('click', (event) => {
-                if (event.target.closest('[data-doc-open]')) {
-                    showToast('Document preview is not available yet. Files are not stored in this preview.');
-                }
+                const button = event.target.closest('[data-doc-open]');
+                if (!button) return;
+                if (button.dataset.docOpen) window.open(button.dataset.docOpen, '_blank', 'noopener');
+                else showToast('Document link is not available.');
             });
 
             viewModal.querySelectorAll('[data-view-close]').forEach((button) => button.addEventListener('click', () => closeView()));
@@ -731,15 +741,29 @@
                 $('partnerRemoveButton').focus();
             });
 
-            $('partnerConfirmRemove').addEventListener('click', () => {
+            $('partnerConfirmRemove').addEventListener('click', async () => {
                 const partner = partners.find((item) => item.id === viewedId);
                 if (!partner) return;
 
-                partners = partners.filter((item) => item.id !== viewedId);
-                viewOpener = searchInput;
-                closeView();
-                render();
-                showToast(`${partner.name} was removed.`);
+                try {
+                    const response = await fetch(destroyUrlTemplate.replace('__ID__', partner.id), {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to remove partner.');
+                        return;
+                    }
+
+                    partners = partners.filter((item) => item.id !== viewedId);
+                    viewOpener = searchInput;
+                    closeView();
+                    render();
+                    showToast(data.message || `${partner.name} was removed.`);
+                } catch (error) {
+                    showToast('Unable to remove partner.');
+                }
             });
 
             $('partnerEditButton').addEventListener('click', () => {
@@ -770,14 +794,14 @@
                 else field.removeAttribute('aria-invalid');
             };
 
-            const clearErrors = () => Object.values(fields).forEach((field) => setError(field, ''));
+            const clearErrors = () => Object.values(fields).filter(Boolean).forEach((field) => setError(field, ''));
 
             const renderFormDocs = () => {
-                $('partnerFormDocs').innerHTML = formDocs.map((name, index) => `
+                $('partnerFormDocs').innerHTML = formDocs.map((doc, index) => `
                     <li class="pt-doc-row">
                         ${fileIcon}
-                        <span class="pt-doc-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-                        <button type="button" class="pt-doc-remove" data-doc-remove="${index}" aria-label="Remove ${escapeHtml(name)}">${removeIcon}</button>
+                        <span class="pt-doc-name" title="${escapeHtml(doc.name)}">${escapeHtml(doc.name)}</span>
+                        <button type="button" class="pt-doc-remove" data-doc-remove="${index}" aria-label="Remove ${escapeHtml(doc.name)}">${removeIcon}</button>
                     </li>`).join('');
             };
 
@@ -826,7 +850,9 @@
                 fields.expires.value = partner?.expires ?? '';
                 fields.contactName.value = partner?.contact_name ?? '';
                 fields.contactEmail.value = partner?.contact_email ?? '';
-                formDocs = partner ? [...partner.documents] : [];
+                formDocs = partner
+                    ? (partner.document_items ? partner.document_items.map((doc) => ({ id: doc.id, name: doc.name, url: doc.url })) : partner.documents.map((name) => ({ name })))
+                    : [];
                 renderFormDocs();
 
                 lockScroll();
@@ -839,7 +865,7 @@
 
             $('fieldDocs').addEventListener('change', (event) => {
                 [...event.target.files].forEach((file) => {
-                    if (!formDocs.includes(file.name)) formDocs.push(file.name);
+                    if (!formDocs.some((doc) => doc.name === file.name)) formDocs.push({ name: file.name, file });
                 });
                 event.target.value = '';
                 renderFormDocs();
@@ -858,7 +884,7 @@
                 field.addEventListener('change', () => setError(field, ''));
             });
 
-            form.addEventListener('submit', (event) => {
+            form.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 const errors = validate();
@@ -868,27 +894,40 @@
                     return;
                 }
 
-                const record = {
-                    name: fields.name.value.trim(),
-                    type: fields.type.value,
-                    contact_name: fields.contactName.value.trim(),
-                    contact_email: fields.contactEmail.value.trim(),
-                    documents: [...formDocs],
-                    expires: fields.expires.value,
-                };
-
                 const wasEditing = editingId !== null;
+                const formData = new FormData();
+                formData.append('name', fields.name.value.trim());
+                formData.append('type', fields.type.value);
+                formData.append('expires', fields.expires.value);
+                formData.append('contact_name', fields.contactName.value.trim());
+                formData.append('contact_email', fields.contactEmail.value.trim());
 
                 if (wasEditing) {
-                    partners = partners.map((partner) => (partner.id === editingId ? { ...partner, ...record } : partner));
-                } else {
-                    partners = [{ id: nextId++, ...record }, ...partners];
+                    formData.append('_method', 'PUT');
+                    formDocs.filter((doc) => doc.id).forEach((doc) => formData.append('kept_agreements[]', doc.id));
                 }
+                formDocs.filter((doc) => doc.file).forEach((doc) => formData.append('files[]', doc.file, doc.name));
 
-                formOpener = wasEditing ? formOpener : $('addPartnerButton');
-                closeForm();
-                render();
-                showToast(wasEditing ? `Changes to ${record.name} were saved.` : `${record.name} was added to the directory.`);
+                try {
+                    const url = wasEditing ? updateUrlTemplate.replace('__ID__', editingId) : storeUrl;
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const firstError = Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save partner.';
+                        showToast(firstError);
+                        return;
+                    }
+
+                    closeForm();
+                    showToast(data.message || 'Partner saved.');
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to save partner.');
+                }
             });
 
             formModal.querySelectorAll('[data-form-close]').forEach((button) => button.addEventListener('click', () => closeForm()));

@@ -23,18 +23,6 @@
 
 @section('content')
     @php
-        $displayName = auth()->user()?->name ?? 'SDU Director';
-
-        $reports = [
-            [
-                'date' => 'May 4, 2026',
-                'time' => '8:50 AM',
-                'action' => 'Exported report',
-                'type' => 'exported-report',
-                'details' => 'Exported SDU staff training participation summary (Academic Year 2025-2026).',
-            ],
-        ];
-
         $badgeClasses = static fn (string $type): string => $type === 'removed-staff'
             ? 'bg-[#DBEAFE] text-[#1D4ED8] ring-[#3B82F6]/20'
             : 'bg-[#EDE9FE] text-[#6D28D9] ring-[#8B5CF6]/20';
@@ -87,8 +75,9 @@
                                        focus-visible:ring-2 focus-visible:ring-[#4318FF]/30"
                             >
                                 <option value="all">All Actions</option>
-                                <option value="exported-report">Exported Report</option>
-                                <option value="removed-staff">Removed Staff (Directory)</option>
+                                @foreach ($actionTypes ?? [] as $typeKey => $typeLabel)
+                                    <option value="{{ $typeKey }}">{{ $typeLabel }}</option>
+                                @endforeach
                             </select>
                         </div>
                     </div>
@@ -103,6 +92,17 @@
                         >
                             <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
                             Export CSV
+                        </button>
+
+                        <button
+                            type="button"
+                            id="exportExcelButton"
+                            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
+                                   text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
+                                   focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
+                        >
+                            <i data-lucide="file-spreadsheet" class="h-4 w-4" aria-hidden="true"></i>
+                            Export Excel
                         </button>
 
                         <button
@@ -177,8 +177,7 @@
                                             {{ $report['details'] }}
                                         </td>
                                         <td class="px-3 py-3.5 text-[11px] leading-[16px] text-[#1B2559]">
-                                            <span class="font-semibold">{{ $displayName }}</span>
-                                            <span class="text-slate-500"> (Unit Director, SDU)</span>
+                                            <span class="font-semibold">{{ $report['performed_by'] }}</span>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -252,16 +251,18 @@
                 <div class="ml-auto flex flex-wrap items-center gap-2">
                     <button
                         type="button"
+                        id="recycleRestoreAll"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#4318FF] px-3
                                text-[11px] font-bold text-white shadow-sm transition hover:bg-[#3510D6]
                                focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4318FF]/40"
                     >
                         <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
-                        Restore
+                        Restore all
                     </button>
 
                     <button
                         type="button"
+                        id="recycleDeleteAll"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#EF4444] px-3
                                text-[11px] font-bold text-white shadow-sm transition hover:bg-[#DC2626]
                                focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30"
@@ -272,7 +273,7 @@
                 </div>
             </div>
 
-            <p class="mt-4 text-[11px] font-bold text-[#1B2559]">Total Items: 0</p>
+            <p id="recycleBinTotal" class="mt-4 text-[11px] font-bold text-[#1B2559]">Total Items: 0</p>
 
             <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200">
                 <table class="w-full min-w-[560px] border-collapse text-left">
@@ -284,7 +285,7 @@
                             <th scope="col" class="h-9 w-[15%] px-3 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="recycleBinBody">
                         <tr>
                             <td colspan="4" class="px-3 py-6 text-center text-[12px] text-slate-500">
                                 Recycle bin is empty
@@ -369,6 +370,15 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const rows = [...document.querySelectorAll('[data-report-row]')];
+            const csrfToken = @json(csrf_token());
+            const clearUrl = @json(route('unit-director.reports.clear'));
+            const recycleUrl = @json(route('unit-director.reports.recycle'));
+            const restoreUrlTemplate = @json(route('unit-director.reports.recycle.restore', ['id' => '__ID__']));
+            const deleteTrashedUrlTemplate = @json(route('unit-director.reports.recycle.delete', ['id' => '__ID__']));
+            const emptyRecycleUrl = @json(route('unit-director.reports.recycle.empty'));
+            const exportCsvUrl = @json(route('unit-director.reports.export', ['format' => 'csv']));
+            const exportXlsUrl = @json(route('unit-director.reports.export', ['format' => 'xls']));
+            const printUrl = @json(route('unit-director.reports.print'));
             const filter = document.getElementById('reportFilter');
             const countLabel = document.getElementById('reportCount');
             const emptyRow = document.getElementById('reportEmptyRow');
@@ -432,8 +442,82 @@
                 button.addEventListener('click', () => openModal(clearModal, button));
             });
 
+            const recycleBody = document.getElementById('recycleBinBody');
+            const recycleTotal = document.getElementById('recycleBinTotal');
+
+            const loadRecycleBin = async () => {
+                if (!recycleBody) return;
+                recycleBody.innerHTML = '<tr><td colspan="4" class="px-3 py-6 text-center text-[12px] text-slate-500">Loading...</td></tr>';
+
+                try {
+                    const response = await fetch(recycleUrl, { headers: { 'Accept': 'application/json' } });
+                    const data = await response.json();
+                    const items = data.items ?? [];
+                    if (recycleTotal) recycleTotal.textContent = `Total Items: ${items.length}`;
+
+                    if (!items.length) {
+                        recycleBody.innerHTML = '<tr><td colspan="4" class="px-3 py-6 text-center text-[12px] text-slate-500">Recycle bin is empty</td></tr>';
+                        return;
+                    }
+
+                    recycleBody.innerHTML = items.map((item) => `
+                        <tr class="border-t border-slate-100">
+                            <td class="px-3 py-2.5 text-[11px] text-slate-600">${escapeHtml(item.deleted_at ?? '—')}</td>
+                            <td class="px-3 py-2.5 text-[11px] font-semibold text-[#1B2559]">${escapeHtml(item.action)}</td>
+                            <td class="px-3 py-2.5 text-[11px] text-slate-600">${escapeHtml(item.details)}</td>
+                            <td class="px-3 py-2.5">
+                                <button type="button" data-recycle-restore="${item.id}" class="rounded-md bg-[#4318FF] px-2 py-1 text-[10px] font-bold text-white">Restore</button>
+                                <button type="button" data-recycle-delete="${item.id}" class="ml-1 rounded-md bg-[#EF4444] px-2 py-1 text-[10px] font-bold text-white">Delete</button>
+                            </td>
+                        </tr>`).join('');
+                } catch (error) {
+                    recycleBody.innerHTML = '<tr><td colspan="4" class="px-3 py-6 text-center text-[12px] text-red-600">Unable to load recycle bin.</td></tr>';
+                }
+            };
+
+            const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
             document.getElementById('openRecycleBinButton')?.addEventListener('click', (event) => {
                 openModal(recycleModal, event.currentTarget);
+                loadRecycleBin();
+            });
+
+            recycleModal?.addEventListener('click', async (event) => {
+                const restoreBtn = event.target.closest('[data-recycle-restore]');
+                const deleteBtn = event.target.closest('[data-recycle-delete]');
+                if (restoreBtn) {
+                    await fetch(restoreUrlTemplate.replace('__ID__', restoreBtn.dataset.recycleRestore), {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    showToast('Record restored.');
+                    window.location.reload();
+                } else if (deleteBtn) {
+                    await fetch(deleteTrashedUrlTemplate.replace('__ID__', deleteBtn.dataset.recycleDelete), {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    loadRecycleBin();
+                }
+            });
+
+            document.getElementById('recycleRestoreAll')?.addEventListener('click', async () => {
+                const buttons = [...recycleBody.querySelectorAll('[data-recycle-restore]')];
+                await Promise.all(buttons.map((btn) => fetch(restoreUrlTemplate.replace('__ID__', btn.dataset.recycleRestore), {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                })));
+                showToast('All records restored.');
+                window.location.reload();
+            });
+
+            document.getElementById('recycleDeleteAll')?.addEventListener('click', async () => {
+                await fetch(emptyRecycleUrl, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                });
+                showToast('Recycle bin emptied.');
+                loadRecycleBin();
             });
 
             // Close buttons + backdrop + Escape for both modals.
@@ -460,43 +544,47 @@
                 });
             });
 
-            // Clear the section (frontend only).
-            document.getElementById('confirmClearReportButton')?.addEventListener('click', () => {
-                rows.forEach((row) => row.remove());
-                rows.length = 0;
-                closeModal(clearModal);
-                refreshCount();
-                showToast('Report section cleared. Records moved to the recycle bin.');
+            // Clear the section (moves records to recycle bin on the server).
+            document.getElementById('confirmClearReportButton')?.addEventListener('click', async () => {
+                try {
+                    const response = await fetch(clearUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ type: filter?.value ?? 'all' }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to clear report section.');
+                        return;
+                    }
+                    showToast(data.message || 'Report section cleared. Records moved to the recycle bin.');
+                    window.setTimeout(() => window.location.reload(), 500);
+                } catch (error) {
+                    showToast('Unable to clear report section.');
+                }
             });
 
-            // Print.
+            // Print (server-rendered printable report).
             document.getElementById('printReportButton')?.addEventListener('click', () => {
-                window.print();
+                const type = filter?.value ?? 'all';
+                window.open(`${printUrl}?type=${encodeURIComponent(type)}`, '_blank', 'noopener');
             });
 
-            // Export CSV of the visible rows.
+            // Export CSV / Excel of the filtered records (server-generated).
             document.getElementById('exportReportButton')?.addEventListener('click', () => {
-                const header = ['Date', 'Time', 'Action', 'Details', 'Performed By'];
-                const escapeCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-
-                const dataRows = visibleRows().map((row) => {
-                    const cells = [...row.querySelectorAll('td')].map((cell) => cell.textContent.trim().replace(/\s+/g, ' '));
-                    return cells.map(escapeCell).join(',');
-                });
-
-                const csv = [header.map(escapeCell).join(','), ...dataRows].join('\r\n');
-                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-
-                link.href = url;
-                link.download = 'unit-director-report-actions.csv';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
-
+                const type = filter?.value ?? 'all';
+                window.location.href = `${exportCsvUrl}?type=${encodeURIComponent(type)}`;
                 showToast('Report action history exported as CSV.');
+            });
+
+            document.getElementById('exportExcelButton')?.addEventListener('click', () => {
+                const type = filter?.value ?? 'all';
+                window.location.href = `${exportXlsUrl}?type=${encodeURIComponent(type)}`;
+                showToast('Report action history exported as Excel.');
             });
 
             refreshCount();

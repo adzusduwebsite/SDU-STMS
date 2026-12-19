@@ -1,82 +1,163 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AssignmentController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CompetencyController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DirectoryController;
+use App\Http\Controllers\EvaluationController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RegisterController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\TrainingRecordController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
+    if (auth()->check()) {
+        return redirect()->route(auth()->user()->dashboardRoute());
+    }
+
     return redirect()->route('login');
 });
 
-Route::post('/logout', function (Request $request) {
-    Auth::logout();
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/register', [RegisterController::class, 'create'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
+});
 
-    $request->session()->invalidate();
-    $request->session()->regenerateToken();
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-    return redirect()->route('login');
-})->name('logout');
+Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/send', [NotificationController::class, 'send'])->name('notifications.send');
 
-Route::view('/login', 'auth.login')->name('login');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('/profile/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.preferences');
+});
 
-Route::view('/register', 'auth.register')->name('register');
+Route::middleware(['auth', 'role:unit_director'])->prefix('unit-director')->name('unit-director.')->group(function () {
+    Route::redirect('/', '/unit-director/dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'director'])->name('dashboard');
+    Route::get('/directories', [DirectoryController::class, 'director'])->name('directories');
+    Route::get('/find-staff-competency', [CompetencyController::class, 'findStaff'])->name('find-staff-competency');
 
-Route::view('/staff/dashboard', 'staff.dashboard')->name('staff.dashboard');
+    Route::get('/partners', [PartnerController::class, 'directorIndex'])->name('partners');
+    Route::post('/partners', [PartnerController::class, 'store'])->name('partners.store');
+    Route::delete('/partners/contributions/{contribution}', [PartnerController::class, 'destroyContribution'])->whereNumber('contribution')->name('partners.contributions.destroy');
+    Route::post('/partners/{partner}/contributions', [PartnerController::class, 'storeContribution'])->whereNumber('partner')->name('partners.contributions.store');
+    Route::match(['put', 'patch'], '/partners/{partner}', [PartnerController::class, 'update'])->whereNumber('partner')->name('partners.update');
+    Route::delete('/partners/{partner}', [PartnerController::class, 'destroy'])->whereNumber('partner')->name('partners.destroy');
 
-Route::view('/staff/my-trainings', 'staff.my-trainings')->name('staff.my-trainings');
+    Route::get('/pending-approvals', [AccountController::class, 'index'])->name('pending-approvals');
+    Route::post('/accounts/{account}/approve', [AccountController::class, 'approve'])->whereNumber('account')->name('accounts.approve');
+    Route::post('/accounts/{account}/reject', [AccountController::class, 'reject'])->whereNumber('account')->name('accounts.reject');
+    Route::post('/accounts/{account}/assign', [AccountController::class, 'assignTraining'])->whereNumber('account')->name('accounts.assign');
+    Route::delete('/accounts/{account}', [AccountController::class, 'remove'])->whereNumber('account')->name('accounts.remove');
 
-Route::view('/staff/my-evaluations', 'staff.my-evaluations')->name('staff.my-evaluations');
+    Route::get('/training-assignments', [AssignmentController::class, 'directorIndex'])->name('training-assignments');
+    Route::post('/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
+    Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy'])->whereNumber('assignment')->name('assignments.destroy');
 
-Route::view('/staff/my-competencies', 'staff.my-competencies')->name('staff.my-competencies');
+    Route::get('/trainings', [TrainingRecordController::class, 'directorIndex'])->name('trainings');
+    Route::post('/trainings', [TrainingRecordController::class, 'store'])->name('trainings.store');
+    Route::match(['put', 'patch'], '/trainings/{trainingRecord}', [TrainingRecordController::class, 'update'])->whereNumber('trainingRecord')->name('trainings.update');
+    Route::delete('/trainings/{trainingRecord}', [TrainingRecordController::class, 'destroy'])->whereNumber('trainingRecord')->name('trainings.destroy');
+    Route::post('/trainings/{trainingRecord}/certificate', [TrainingRecordController::class, 'uploadCertificate'])->whereNumber('trainingRecord')->name('trainings.certificate');
 
-Route::view('/staff/reports', 'staff.reports')->name('staff.reports');
+    Route::get('/evaluations', [EvaluationController::class, 'directorIndex'])->name('evaluations');
+    Route::post('/evaluations', [EvaluationController::class, 'store'])->name('evaluations.store');
 
-Route::view('/staff/profile', 'staff.profile')->name('staff.profile');
+    Route::redirect('/catalogs', '/unit-director/catalogs/training-categories')->name('catalogs');
+    Route::get('/catalogs/training-categories', [CatalogController::class, 'index'])->defaults('section', 'training-categories')->name('catalogs.training-categories');
+    Route::get('/catalogs/knowledge-categories', [CatalogController::class, 'index'])->defaults('section', 'knowledge-categories')->name('catalogs.knowledge-categories');
+    Route::get('/catalogs/competencies', [CatalogController::class, 'index'])->defaults('section', 'competencies')->name('catalogs.competencies');
+    Route::post('/catalogs/{section}', [CatalogController::class, 'store'])->whereIn('section', ['training-categories', 'knowledge-categories', 'competencies'])->name('catalogs.store');
+    Route::match(['put', 'patch'], '/catalogs/{section}/{category}', [CatalogController::class, 'update'])->whereIn('section', ['training-categories', 'knowledge-categories', 'competencies'])->whereNumber('category')->name('catalogs.update');
 
-Route::view('/office-head/dashboard', 'office-head.dashboard')->name('office-head.dashboard');
+    Route::get('/reports', [ReportController::class, 'director'])->name('reports');
+    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls'])->name('reports.export');
+    Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+    Route::post('/reports/clear', [ReportController::class, 'clear'])->name('reports.clear');
+    Route::get('/reports/recycle', [ReportController::class, 'recycle'])->name('reports.recycle');
+    Route::delete('/reports/recycle', [ReportController::class, 'emptyRecycle'])->name('reports.recycle.empty');
+    Route::post('/reports/recycle/{id}/restore', [ReportController::class, 'restore'])->whereNumber('id')->name('reports.recycle.restore');
+    Route::delete('/reports/recycle/{id}', [ReportController::class, 'destroyTrashed'])->whereNumber('id')->name('reports.recycle.delete');
 
-Route::view('/office-head/directories', 'office-head.directories')->name('office-head.directories');
+    Route::get('/profile', [ProfileController::class, 'director'])->name('profile');
+});
 
-Route::view('/office-head/staff-competencies', 'office-head.staff-competencies')->name('office-head.staff-competencies');
+Route::middleware(['auth', 'role:office_head'])->prefix('office-head')->name('office-head.')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'officeHead'])->name('dashboard');
+    Route::get('/directories', [DirectoryController::class, 'officeHead'])->name('directories');
+    Route::get('/staff-competencies', [CompetencyController::class, 'staffCompetencies'])->name('staff-competencies');
 
-Route::view('/office-head/partners', 'office-head.partners')->name('office-head.partners');
+    Route::get('/partners', [PartnerController::class, 'officeHeadIndex'])->name('partners');
+    Route::post('/partners', [PartnerController::class, 'store'])->name('partners.store');
+    Route::delete('/partners/contributions/{contribution}', [PartnerController::class, 'destroyContribution'])->whereNumber('contribution')->name('partners.contributions.destroy');
+    Route::post('/partners/{partner}/contributions', [PartnerController::class, 'storeContribution'])->whereNumber('partner')->name('partners.contributions.store');
+    Route::match(['put', 'patch'], '/partners/{partner}', [PartnerController::class, 'update'])->whereNumber('partner')->name('partners.update');
+    Route::delete('/partners/{partner}', [PartnerController::class, 'destroy'])->whereNumber('partner')->name('partners.destroy');
 
-Route::view('/office-head/trainings', 'office-head.trainings')->name('office-head.trainings');
+    Route::get('/trainings', [TrainingRecordController::class, 'officeHeadIndex'])->name('trainings');
+    Route::post('/trainings', [TrainingRecordController::class, 'store'])->name('trainings.store');
+    Route::match(['put', 'patch'], '/trainings/{trainingRecord}', [TrainingRecordController::class, 'update'])->whereNumber('trainingRecord')->name('trainings.update');
+    Route::delete('/trainings/{trainingRecord}', [TrainingRecordController::class, 'destroy'])->whereNumber('trainingRecord')->name('trainings.destroy');
+    Route::post('/trainings/{trainingRecord}/certificate', [TrainingRecordController::class, 'uploadCertificate'])->whereNumber('trainingRecord')->name('trainings.certificate');
 
-Route::view('/office-head/evaluations', 'office-head.evaluations')->name('office-head.evaluations');
+    Route::post('/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
+    Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy'])->whereNumber('assignment')->name('assignments.destroy');
+    Route::post('/assignments/{assignee}/mark-done', [AssignmentController::class, 'markDone'])->whereNumber('assignee')->name('assignments.mark-done');
+    Route::post('/assignments/{assignee}/cancel', [AssignmentController::class, 'cancel'])->whereNumber('assignee')->name('assignments.cancel');
+    Route::post('/assignments/{assignee}/certificate', [AssignmentController::class, 'uploadCertificate'])->whereNumber('assignee')->name('assignments.certificate');
 
-Route::view('/office-head/my-competencies', 'office-head.my-competencies')->name('office-head.my-competencies');
+    Route::get('/evaluations', [EvaluationController::class, 'officeHeadIndex'])->name('evaluations');
+    Route::post('/evaluations', [EvaluationController::class, 'store'])->name('evaluations.store');
 
-Route::view('/office-head/reports', 'office-head.reports')->name('office-head.reports');
+    Route::get('/my-competencies', [CompetencyController::class, 'officeHeadMyCompetencies'])->name('my-competencies');
 
-Route::view('/office-head/profile', 'office-head.profile')->name('office-head.profile');
+    Route::get('/reports', [ReportController::class, 'officeHead'])->name('reports');
+    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls'])->name('reports.export');
+    Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+    Route::post('/reports/clear', [ReportController::class, 'clear'])->name('reports.clear');
+    Route::get('/reports/recycle', [ReportController::class, 'recycle'])->name('reports.recycle');
+    Route::delete('/reports/recycle', [ReportController::class, 'emptyRecycle'])->name('reports.recycle.empty');
+    Route::post('/reports/recycle/{id}/restore', [ReportController::class, 'restore'])->whereNumber('id')->name('reports.recycle.restore');
+    Route::delete('/reports/recycle/{id}', [ReportController::class, 'destroyTrashed'])->whereNumber('id')->name('reports.recycle.delete');
 
-Route::redirect('/unit-director', '/unit-director/dashboard');
+    Route::get('/profile', [ProfileController::class, 'officeHead'])->name('profile');
+});
 
-Route::view('/unit-director/dashboard', 'unit-director.dashboard')->name('unit-director.dashboard');
+Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'staff'])->name('dashboard');
 
-Route::view('/unit-director/directories', 'unit-director.directories')->name('unit-director.directories');
+    Route::get('/my-trainings', [TrainingRecordController::class, 'staffIndex'])->name('my-trainings');
+    Route::post('/trainings', [TrainingRecordController::class, 'store'])->name('trainings.store');
+    Route::match(['put', 'patch'], '/trainings/{trainingRecord}', [TrainingRecordController::class, 'update'])->whereNumber('trainingRecord')->name('trainings.update');
+    Route::delete('/trainings/{trainingRecord}', [TrainingRecordController::class, 'destroy'])->whereNumber('trainingRecord')->name('trainings.destroy');
+    Route::post('/trainings/{trainingRecord}/certificate', [TrainingRecordController::class, 'uploadCertificate'])->whereNumber('trainingRecord')->name('trainings.certificate');
 
-Route::view('/unit-director/partners', 'unit-director.partners')->name('unit-director.partners');
+    Route::post('/assignments/{assignee}/mark-done', [AssignmentController::class, 'markDone'])->whereNumber('assignee')->name('assignments.mark-done');
+    Route::post('/assignments/{assignee}/cancel', [AssignmentController::class, 'cancel'])->whereNumber('assignee')->name('assignments.cancel');
+    Route::post('/assignments/{assignee}/certificate', [AssignmentController::class, 'uploadCertificate'])->whereNumber('assignee')->name('assignments.certificate');
 
-Route::view('/unit-director/pending-approvals', 'unit-director.pending-approvals')->name('unit-director.pending-approvals');
+    Route::get('/my-evaluations', [EvaluationController::class, 'staffIndex'])->name('my-evaluations');
+    Route::get('/my-competencies', [CompetencyController::class, 'staffMyCompetencies'])->name('my-competencies');
 
-Route::view('/unit-director/trainings', 'unit-director.trainings')->name('unit-director.trainings');
+    Route::get('/reports', [ReportController::class, 'staff'])->name('reports');
+    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls'])->name('reports.export');
+    Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+    Route::post('/reports/clear', [ReportController::class, 'clear'])->name('reports.clear');
+    Route::get('/reports/recycle', [ReportController::class, 'recycle'])->name('reports.recycle');
+    Route::delete('/reports/recycle', [ReportController::class, 'emptyRecycle'])->name('reports.recycle.empty');
+    Route::post('/reports/recycle/{id}/restore', [ReportController::class, 'restore'])->whereNumber('id')->name('reports.recycle.restore');
+    Route::delete('/reports/recycle/{id}', [ReportController::class, 'destroyTrashed'])->whereNumber('id')->name('reports.recycle.delete');
 
-Route::view('/unit-director/evaluations', 'unit-director.evaluations')->name('unit-director.evaluations');
-
-Route::view('/unit-director/training-assignments', 'unit-director.training-assignments')->name('unit-director.training-assignments');
-
-Route::view('/unit-director/find-staff-competency', 'unit-director.find-staff-competency')->name('unit-director.find-staff-competency');
-
-Route::redirect('/unit-director/catalogs', '/unit-director/catalogs/training-categories')->name('unit-director.catalogs');
-
-Route::view('/unit-director/catalogs/training-categories', 'unit-director.catalogs', ['section' => 'training-categories'])->name('unit-director.catalogs.training-categories');
-
-Route::view('/unit-director/catalogs/knowledge-categories', 'unit-director.catalogs', ['section' => 'knowledge-categories'])->name('unit-director.catalogs.knowledge-categories');
-
-Route::view('/unit-director/catalogs/competencies', 'unit-director.catalogs', ['section' => 'competencies'])->name('unit-director.catalogs.competencies');
-
-Route::view('/unit-director/profile', 'unit-director.profile')->name('unit-director.profile');
-
-Route::view('/unit-director/reports', 'unit-director.reports')->name('unit-director.reports');
+    Route::get('/profile', [ProfileController::class, 'staff'])->name('profile');
+});

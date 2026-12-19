@@ -1,6 +1,7 @@
 @extends('layouts.office-head')
 
 @php
+    if (false) {
     $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
     $displayName = auth()->user()?->name ?? 'Carlos Miguel V. Tingson';
 
@@ -71,6 +72,13 @@
         $last = count($parts) > 1 ? $parts[count($parts) - 1] : '';
 
         return strtoupper(substr($first, 0, 1).substr($last, 0, 1));
+    };
+    }
+    $initials = $initials ?? static function (string $name): string {
+        $parts = preg_split('/\s+/', trim($name)) ?: [];
+        $first = $parts[0] ?? '';
+        $last = count($parts) > 1 ? $parts[count($parts) - 1] : '';
+        return strtoupper(substr($first, 0, 1) . substr($last, 0, 1));
     };
 @endphp
 

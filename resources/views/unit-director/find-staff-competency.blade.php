@@ -8,6 +8,7 @@
 
 @section('content')
     @php
+        if (false) {
         /*
          * PROTOTYPE DATA — replace with data from your controller / database.
          * Pass these three arrays from the controller and delete this block:
@@ -60,6 +61,7 @@
 
         // Swap for route('director.training-assignments') when the route exists.
         $assignUrl = url('director/training-assignments');
+        }
     @endphp
 
     <!-- Header -->

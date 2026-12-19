@@ -43,8 +43,15 @@
                 </p>
             </div>
 
+            @if ($errors->any())
+                <p class="mb-4 rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
+                    {{ $errors->first() }}
+                </p>
+            @endif
+
             <!-- Registration Form -->
-            <form id="registerForm" class="space-y-4 text-left" novalidate>
+            <form id="registerForm" class="space-y-4 text-left" method="POST" action="{{ route('register.store') }}" novalidate>
+                @csrf
 
                 <!-- Full Name -->
                 <div>
@@ -170,12 +177,9 @@
                                    pr-6 text-sm text-[#333] outline-none invalid:text-gray-500"
                         >
                             <option value="" disabled selected>Select your office</option>
-                            <option value="ACCA">ACCA</option>
-                            <option value="ACES">ACES</option>
-                            <option value="ACLG">ACLG</option>
-                            <option value="ALTEC">ALTEC</option>
-                            <option value="APC">APC</option>
-                            <option value="CCES">CCES</option>
+                            @foreach ($offices as $officeOption)
+                                <option value="{{ $officeOption->code }}">{{ $officeOption->code }} — {{ $officeOption->name }}</option>
+                            @endforeach
                         </select>
 
                         <i data-lucide="chevron-down"
@@ -185,6 +189,10 @@
                     <p id="office_error" role="alert"
                        class="mt-1.5 hidden text-xs font-medium text-red-600"></p>
                 </div>
+
+                <p class="rounded-md bg-slate-50 px-3 py-2 text-[10px] leading-snug text-slate-600">
+                    By registering, you consent to the processing of your personal data under the Data Privacy Act of 2012 (RA 10173) for SDU-STMS account management.
+                </p>
 
                 <!-- Sign Up Button -->
                 <button
@@ -401,7 +409,6 @@
         }
 
         form.addEventListener('submit', function (event) {
-            event.preventDefault();
             successMessage.classList.add('hidden');
 
             let firstInvalid = null;
@@ -415,32 +422,9 @@
             });
 
             if (firstInvalid) {
+                event.preventDefault();
                 firstInvalid.focus();
-                return;
             }
-
-            try {
-                localStorage.setItem(
-                    `sdu-stms:profile:${email.value.trim().toLowerCase()}`,
-                    fullName.value.trim()
-                );
-            } catch (error) {
-                successMessage.textContent = 'Unable to save your name in this browser. Please try again.';
-                successMessage.classList.remove('hidden');
-                return;
-            }
-
-            successMessage.textContent =
-                'Registration submitted successfully! Please wait for administrator approval.';
-            successMessage.classList.remove('hidden');
-            form.reset();
-
-            Object.values(fields).forEach((field) => setFieldState(field, ''));
-            resetPasswordToggle();
-
-            window.setTimeout(() => {
-                window.location.assign(loginUrl);
-            }, 3000);
         });
     </script>
 

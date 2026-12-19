@@ -52,11 +52,37 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td colspan="6" class="px-3 py-3.5 text-[11px] text-slate-500">
-                                No conducted trainings yet.
-                            </td>
-                        </tr>
+                        @forelse ($evaluations ?? [] as $evaluation)
+                            <tr class="border-t border-slate-100">
+                                <td class="px-3 py-3.5 align-top text-[12px] font-semibold leading-snug text-[#1B2559]">
+                                    {{ $evaluation['title'] }}
+                                    <span class="mt-1 block text-[10px] font-normal text-slate-500">{{ $evaluation['office'] }}</span>
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-3.5 align-top text-[11px] text-slate-600">{{ $evaluation['date'] }}</td>
+                                <td class="px-3 py-3.5 align-top text-[11px] text-slate-600">
+                                    @if ($evaluation['participants'] !== '')
+                                        {{ $evaluation['participants'] }}
+                                    @else
+                                        <span class="text-slate-400">No feedback recorded yet</span>
+                                    @endif
+                                </td>
+                                <td class="px-3 py-3.5 align-top text-[11px] leading-snug text-slate-600">{{ $evaluation['feedback'] ?: '—' }}</td>
+                                <td class="px-3 py-3.5 align-top text-[11px] leading-snug text-slate-600">{{ $evaluation['role_feedback'] ?: '—' }}</td>
+                                <td class="px-3 py-3.5 align-top text-[11px] font-bold text-[#B45309]">
+                                    @if ($evaluation['rating'])
+                                        {{ $evaluation['rating'] }} / 4 — {{ $evaluation['rating_label'] }}
+                                    @else
+                                        <span class="text-slate-400">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-3 py-3.5 text-[11px] text-slate-500">
+                                    No conducted trainings yet.
+                                </td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>

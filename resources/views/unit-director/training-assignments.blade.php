@@ -1,6 +1,7 @@
 @extends('layouts.unit-director')
 
 @php
+    if (false) {
     $offices = ['ACCA', 'ACES', 'ACLG', 'APC', 'CCES', 'ALTEC'];
     $officeColors = [
         'SDU' => '#1A237E',
@@ -129,6 +130,7 @@
             ],
         ],
     ];
+    }
 @endphp
 
 @section('title', 'Training Assignments | SDU-STMS')
@@ -651,6 +653,9 @@
             const assignments = @json($assignments);
             const officeColors = @json($officeColors);
             const officeStaffOptions = @json($officeStaffOptions);
+            const csrfToken = @json(csrf_token());
+            const storeAssignmentUrl = @json(route('unit-director.assignments.store'));
+            const deleteAssignmentUrlTemplate = @json(route('unit-director.assignments.destroy', ['assignment' => '__ID__']));
             const search = document.getElementById('assignmentSearch');
             const officeFilter = document.getElementById('assignmentOfficeFilter');
             const incompleteBody = document.getElementById('incompleteAssignmentsBody');
@@ -918,22 +923,35 @@
                 button.addEventListener('click', () => closeModal(deleteModal));
             });
 
-            document.getElementById('assignmentDeleteConfirm').addEventListener('click', () => {
+            document.getElementById('assignmentDeleteConfirm').addEventListener('click', async () => {
                 if (!pendingDeleteAssignment) {
                     closeModal(deleteModal);
                     return;
                 }
 
-                const index = assignments.indexOf(pendingDeleteAssignment);
+                try {
+                    const response = await fetch(deleteAssignmentUrlTemplate.replace('__ID__', pendingDeleteAssignment.id), {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to delete assignment.');
+                        return;
+                    }
 
-                if (index !== -1) {
-                    assignments.splice(index, 1);
+                    const index = assignments.indexOf(pendingDeleteAssignment);
+                    if (index !== -1) {
+                        assignments.splice(index, 1);
+                    }
+
+                    pendingDeleteAssignment = null;
+                    closeModal(deleteModal);
+                    render();
+                    showToast(data.message || 'Assignment moved to the Recycle Bin.');
+                } catch (error) {
+                    showToast('Unable to delete assignment.');
                 }
-
-                pendingDeleteAssignment = null;
-                closeModal(deleteModal);
-                render();
-                showToast('Assignment moved to the Recycle Bin.');
             });
 
             document.getElementById('newAssignmentOpen').addEventListener('click', openAssignmentForm);
@@ -1087,11 +1105,9 @@
                 renderStaffOptions();
             });
 
-            assignmentForm.addEventListener('submit', (event) => {
+            assignmentForm.addEventListener('submit', async (event) => {
                 event.preventDefault();
                 const dueDate = document.getElementById('assignmentDueDate').value;
-                const date = new Date(`${dueDate}T00:00:00`);
-                const formattedDueDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
                 const title = document.getElementById('assignmentTitle').value.trim();
                 const offices = Array.from(selectedOffices);
                 const staff = Array.from(selectedStaff.values());
@@ -1112,31 +1128,54 @@
                     return;
                 }
 
-                assignments.unshift({
-                    id: `assignment-${Date.now()}`,
-                    title,
-                    office: offices[0],
-                    offices,
-                    status: 'incomplete',
-                    completed: 0,
-                    total: staff.length,
-                    assigned_date: new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date()),
-                    due_date: formattedDueDate,
-                    notes: objectives,
-                    objectives,
-                    venue,
-                    category,
-                    nature,
-                    scope,
-                    required_skills: requiredSkills.join(', ') || '—',
-                    staff,
-                });
+                const staffPayload = staff.map((member) => {
+                    const option = (officeStaffOptions[member.office] || []).find((item) => item.name === member.name);
+                    return { user_id: option?.id, role: member.role || 'Participant' };
+                }).filter((item) => item.user_id);
 
-                search.value = '';
-                officeFilter.value = '';
-                render();
-                closeAssignmentForm();
-                showToast(`${title} assigned to ${staff.length} staff across ${offices.length} office${offices.length === 1 ? '' : 's'}.`);
+                if (!staffPayload.length) {
+                    assignmentFormError.textContent = 'Unable to match selected staff to active accounts.';
+                    assignmentFormError.classList.remove('hidden');
+                    return;
+                }
+
+                try {
+                    const response = await fetch(storeAssignmentUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            title,
+                            description: objectives,
+                            category,
+                            deadline: dueDate,
+                            nature,
+                            scope,
+                            venue,
+                            skills: requiredSkills,
+                            staff: staffPayload,
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const firstError = Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to create assignment.';
+                        assignmentFormError.textContent = firstError;
+                        assignmentFormError.classList.remove('hidden');
+                        return;
+                    }
+
+                    search.value = '';
+                    officeFilter.value = '';
+                    closeAssignmentForm();
+                    showToast(data.message || `${title} assigned to ${staffPayload.length} staff.`);
+                    window.setTimeout(() => window.location.reload(), 450);
+                } catch (error) {
+                    assignmentFormError.textContent = 'Unable to create assignment.';
+                    assignmentFormError.classList.remove('hidden');
+                }
             });
 
             document.addEventListener('click', (event) => {
@@ -1144,7 +1183,7 @@
                 const deleteButton = event.target.closest('[data-assignment-delete]');
 
                 if (detailsButton) {
-                    const assignment = assignments.find((item) => item.id === detailsButton.dataset.assignmentDetails);
+                    const assignment = assignments.find((item) => String(item.id) === String(detailsButton.dataset.assignmentDetails));
                     if (!assignment) return;
 
                     document.getElementById('detailsTrainingName').textContent = assignment.title;
@@ -1177,7 +1216,7 @@
                 }
 
                 if (deleteButton) {
-                    const assignment = assignments.find((item) => item.id === deleteButton.dataset.assignmentDelete);
+                    const assignment = assignments.find((item) => String(item.id) === String(deleteButton.dataset.assignmentDelete));
                     if (!assignment) return;
 
                     openDeleteModal(assignment);

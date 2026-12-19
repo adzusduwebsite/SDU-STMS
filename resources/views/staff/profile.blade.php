@@ -42,7 +42,7 @@
                             <span class="font-semibold text-[#1B2559]">Role:</span> Staff
                         </p>
                         <p class="text-[11px] leading-snug text-slate-500">
-                            <span class="font-semibold text-[#1B2559]">Office:</span> Not specified
+                            <span class="font-semibold text-[#1B2559]">Office:</span> {{ $officeCode }}
                         </p>
                     </div>
                 </div>
@@ -104,6 +104,7 @@
                             id="profilePhone"
                             data-profile-field
                             type="tel"
+                            value="{{ $contactNumber }}"
                             placeholder="Not provided"
                             readonly
                             class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[12px] text-[#1B2559]
@@ -121,9 +122,9 @@
                                 class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] text-slate-500"
                             >
                                 <option value="">Select employment status</option>
-                                <option value="regular-permanent">Regular or Permanent Employment</option>
-                                <option value="probationary">Probationary Employment</option>
-                                <option value="contractual-fixed-term">Contractual and Fixed-Term Employment</option>
+                                <option value="regular-permanent" @selected(in_array($user->employment_status ?? '', ['Regular', 'regular-permanent'], true))>Regular or Permanent Employment</option>
+                                <option value="probationary" @selected(($user->employment_status ?? '') === 'probationary')>Probationary Employment</option>
+                                <option value="contractual-fixed-term" @selected(($user->employment_status ?? '') === 'contractual-fixed-term')>Contractual and Fixed-Term Employment</option>
                             </select>
                         </div>
                         <div>
@@ -135,10 +136,10 @@
                                 class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] text-slate-500"
                             >
                                 <option value="">Select job function</option>
-                                <option value="unit-director">Unit Director</option>
-                                <option value="director-office-head">Director/Office Head</option>
-                                <option value="program-officer">Program Officer</option>
-                                <option value="admin-officer">Admin Officer</option>
+                                <option value="unit-director" @selected(in_array($user->job_function ?? '', ['Unit Director', 'unit-director'], true))>Unit Director</option>
+                                <option value="director-office-head" @selected(in_array($user->job_function ?? '', ['Office Head', 'Director/Office Head', 'director-office-head'], true))>Director/Office Head</option>
+                                <option value="program-officer" @selected(in_array($user->job_function ?? '', ['Staff', 'Program Officer', 'program-officer'], true))>Program Officer</option>
+                                <option value="admin-officer" @selected(($user->job_function ?? '') === 'admin-officer')>Admin Officer</option>
                             </select>
                         </div>
                     </div>
@@ -260,11 +261,23 @@
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
                     <h3 class="text-[11px] font-bold text-[#1B2559]">Competencies</h3>
-                    <p class="mt-1 text-[11px] text-slate-500">No competency tags yet.</p>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        @forelse ($competencyTags ?? [] as $tag)
+                            <span class="rounded-full bg-[#10B981] px-2.5 py-0.5 text-[10px] font-bold text-white">{{ $tag }}</span>
+                        @empty
+                            <p class="mt-1 text-[11px] text-slate-500">No competency tags yet.</p>
+                        @endforelse
+                    </div>
                 </div>
                 <div>
                     <h3 class="text-[11px] font-bold text-[#1B2559]">Knowledge areas</h3>
-                    <p class="mt-1 text-[11px] text-slate-500">No knowledge-area tags yet.</p>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        @forelse ($knowledgeTags ?? [] as $tag)
+                            <span class="rounded-full bg-[#4318FF] px-2.5 py-0.5 text-[10px] font-bold text-white">{{ $tag }}</span>
+                        @empty
+                            <p class="mt-1 text-[11px] text-slate-500">No knowledge-area tags yet.</p>
+                        @endforelse
+                    </div>
                 </div>
             </div>
         </section>
@@ -306,7 +319,7 @@
                         id="emailAlertsPreference"
                         type="checkbox"
                         class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#0F9D8A]"
-                        checked
+                        @checked($user->notify_email ?? true)
                     >
                     <span>Email alerts for training updates and approvals</span>
                 </label>
@@ -316,7 +329,7 @@
                         id="inAppAlertsPreference"
                         type="checkbox"
                         class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#0F9D8A]"
-                        checked
+                        @checked($user->notify_system ?? true)
                     >
                     <span>In-app alerts on dashboard and trainings pages</span>
                 </label>
@@ -360,6 +373,10 @@
             const profileEditHint = document.getElementById('profileEditHint');
             const profileFields = [...document.querySelectorAll('[data-profile-field]')];
             let profileEditing = false;
+            const csrfToken = @json(csrf_token());
+            const profileUpdateUrl = @json(route('profile.update'));
+            const passwordUrl = @json(route('profile.password'));
+            const preferencesUrl = @json(route('profile.preferences'));
 
             const closePreferencesModal = () => {
                 if (!preferencesModal) return;
@@ -370,13 +387,13 @@
                 preferencesOpener?.focus();
             };
 
-            editProfileButton?.addEventListener('click', () => {
+            editProfileButton?.addEventListener('click', async () => {
                 profileEditing = !profileEditing;
                 editProfileButton.setAttribute('aria-pressed', String(profileEditing));
                 editProfileButtonLabel.textContent = profileEditing ? 'Done' : 'Edit';
                 profileEditHint.textContent = profileEditing
-                    ? 'Changes are temporary in this prototype and will not be saved.'
-                    : 'Profile details are shown for reference.';
+                    ? 'Edit your details, then click Done to save.'
+                    : 'Changes are saved to your account.';
 
                 profileFields.forEach((field) => {
                     if (field instanceof HTMLSelectElement) {
@@ -390,9 +407,37 @@
                     field.classList.toggle('text-slate-500', !profileEditing && field instanceof HTMLSelectElement);
                     field.classList.toggle('text-[#1B2559]', profileEditing && field instanceof HTMLSelectElement);
                 });
+
+                if (!profileEditing) {
+                    const payload = {
+                        name: document.getElementById('profileName')?.value.trim(),
+                        email: document.getElementById('profileEmail')?.value.trim(),
+                        contact_number: document.getElementById('profilePhone')?.value.trim() || null,
+                        employment_status: document.getElementById('employmentStatus')?.value || null,
+                        job_function: document.getElementById('jobFunction')?.value || null,
+                    };
+
+                    try {
+                        const response = await fetch(profileUpdateUrl, {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                            },
+                            body: JSON.stringify(payload),
+                        });
+                        const data = await response.json().catch(() => ({}));
+                        profileEditHint.textContent = response.ok
+                            ? (data.message || 'Profile details saved.')
+                            : (Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save profile details.');
+                    } catch (error) {
+                        profileEditHint.textContent = 'Unable to save profile details.';
+                    }
+                }
             });
 
-            passwordForm?.addEventListener('submit', (event) => {
+            passwordForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 if (!newPassword || !confirmPassword || !message) {
@@ -405,31 +450,31 @@
                     return;
                 }
 
-                message.textContent = 'Prototype only — your password has not been changed.';
-                message.classList.remove('hidden');
-                passwordForm.reset();
+                try {
+                    const response = await fetch(passwordUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            currentPassword: document.getElementById('currentPassword')?.value ?? '',
+                            newPassword: newPassword.value,
+                            confirmPassword: confirmPassword.value,
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    message.textContent = response.ok
+                        ? (data.message || 'Your password has been updated.')
+                        : (Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to update password.');
+                    message.classList.remove('hidden');
+                    if (response.ok) passwordForm.reset();
+                } catch (error) {
+                    message.textContent = 'Unable to update password.';
+                    message.classList.remove('hidden');
+                }
             });
-
-            try {
-                const storedPreferences = window.localStorage.getItem(preferencesStorageKey);
-
-                if (storedPreferences && emailAlerts && inAppAlerts) {
-                    const preferences = JSON.parse(storedPreferences);
-
-                    if (typeof preferences.emailAlerts === 'boolean') {
-                        emailAlerts.checked = preferences.emailAlerts;
-                    }
-
-                    if (typeof preferences.inAppAlerts === 'boolean') {
-                        inAppAlerts.checked = preferences.inAppAlerts;
-                    }
-                }
-            } catch {
-                if (preferencesMessage) {
-                    preferencesMessage.textContent = 'Saved preferences could not be loaded from this browser.';
-                    preferencesMessage.classList.remove('hidden');
-                }
-            }
 
             preferencesOpenButton?.addEventListener('click', () => {
                 if (!preferencesModal) return;
@@ -457,7 +502,7 @@
                 }
             });
 
-            preferencesForm?.addEventListener('submit', (event) => {
+            preferencesForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 if (!emailAlerts || !inAppAlerts || !preferencesMessage) {
@@ -465,13 +510,24 @@
                 }
 
                 try {
-                    window.localStorage.setItem(preferencesStorageKey, JSON.stringify({
-                        emailAlerts: emailAlerts.checked,
-                        inAppAlerts: inAppAlerts.checked,
-                    }));
-                    preferencesMessage.textContent = 'Preferences saved in this browser.';
+                    const response = await fetch(preferencesUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            email_alerts: emailAlerts.checked,
+                            in_app_alerts: inAppAlerts.checked,
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    preferencesMessage.textContent = response.ok
+                        ? (data.message || 'Preferences saved.')
+                        : (Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save preferences.');
                 } catch {
-                    preferencesMessage.textContent = 'Preferences could not be saved in this browser.';
+                    preferencesMessage.textContent = 'Unable to save preferences.';
                 }
 
                 preferencesMessage.classList.remove('hidden');

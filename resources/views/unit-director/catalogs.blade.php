@@ -1,6 +1,7 @@
 @extends('layouts.unit-director')
 
 @php
+    if (false) {
     $catalogSections = [
         'training-categories' => [
             'label' => 'Training Categories',
@@ -62,6 +63,7 @@
     $catalogKey = array_key_exists($catalogKey, $catalogSections) ? $catalogKey : 'training-categories';
     $page = $catalogSections[$catalogKey];
     $totalCount = count($page['items']);
+    }
 @endphp
 
 @section('title', $page['title'] . ' | SDU-STMS')
@@ -516,6 +518,9 @@
             const plural = @json($page['plural']);
             const sectionLabel = @json($page['label']);
             const usage = @json($page['usage']);
+            const csrfToken = @json(csrf_token());
+            const storeUrl = @json(route('unit-director.catalogs.store', ['section' => $catalogKey]));
+            const updateUrlTemplate = @json(route('unit-director.catalogs.update', ['section' => $catalogKey, 'category' => '__ID__']));
 
             const body = document.getElementById('catalogBody');
             const addForm = document.getElementById('addCategoryForm');
@@ -723,7 +728,7 @@
 
             addInput?.addEventListener('input', clearAddError);
 
-            addForm?.addEventListener('submit', (event) => {
+            addForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 const name = addInput.value.trim().replace(/\s+/g, ' ');
@@ -740,14 +745,28 @@
 
                 clearAddError();
 
-                const row = createRow({ id: `catalog-${Date.now()}`, name, active: true });
-                insertSorted(row);
-                refreshIcons();
-                updateCount();
+                try {
+                    const response = await fetch(storeUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ name }),
+                    });
+                    const data = await response.json().catch(() => ({}));
 
-                addForm.reset();
-                addInput.focus({ preventScroll: true });
-                showToast(`${name} added to ${sectionLabel}.`);
+                    if (!response.ok) {
+                        showAddError(data.errors?.name?.[0] || data.message || `Unable to add ${singular}.`);
+                        return;
+                    }
+
+                    showToast(data.message || `${name} added to ${sectionLabel}.`);
+                    window.setTimeout(() => window.location.reload(), 350);
+                } catch (error) {
+                    showAddError(`Unable to add ${singular}.`);
+                }
             });
 
             // ----- Rename -----
@@ -766,7 +785,7 @@
 
             renameInput?.addEventListener('input', clearRenameError);
 
-            renameForm?.addEventListener('submit', (event) => {
+            renameForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 if (!renameRow) return;
@@ -792,23 +811,30 @@
                     return;
                 }
 
-                row.dataset.name = name;
+                try {
+                    const response = await fetch(updateUrlTemplate.replace('__ID__', row.dataset.rowId), {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ name }),
+                    });
+                    const data = await response.json().catch(() => ({}));
 
-                const label = row.querySelector('.catalog-name');
-                if (label) label.textContent = name;
+                    if (!response.ok) {
+                        showRenameError(data.errors?.name?.[0] || data.message || `Unable to rename ${singular}.`);
+                        return;
+                    }
 
-                row.querySelector('[data-rename]')?.setAttribute('aria-label', `Rename ${name}`);
-
-                const toggle = row.querySelector('[data-toggle-active]');
-                toggle?.setAttribute(
-                    'aria-label',
-                    `${row.dataset.active === '1' ? 'Deactivate' : 'Activate'} ${name}`
-                );
-
-                insertSorted(row);
-                renameModal?.close();
-                renameRow = null;
-                showToast(`${oldName} renamed to ${name}.`);
+                    renameModal?.close();
+                    renameRow = null;
+                    showToast(data.message || `${oldName} renamed to ${name}.`);
+                    window.setTimeout(() => window.location.reload(), 350);
+                } catch (error) {
+                    showRenameError(`Unable to rename ${singular}.`);
+                }
             });
 
             // ----- Activate / deactivate -----
@@ -838,22 +864,43 @@
                         deactivateName.textContent = row.dataset.name;
                         deactivateModal?.open(toggleButton);
                     } else {
-                        setActive(row, true);
-                        showToast(`${row.dataset.name} is active again.`);
+                        updateCategoryActive(row, true);
                     }
                 }
             });
 
-            deactivateConfirm?.addEventListener('click', () => {
+            const updateCategoryActive = async (row, active) => {
+                try {
+                    const response = await fetch(updateUrlTemplate.replace('__ID__', row.dataset.rowId), {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ is_active: active }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        showToast(data.message || `Unable to update ${singular}.`);
+                        return;
+                    }
+
+                    showToast(data.message || `${row.dataset.name} ${active ? 'is active again' : 'deactivated'}.`);
+                    window.setTimeout(() => window.location.reload(), 350);
+                } catch (error) {
+                    showToast(`Unable to update ${singular}.`);
+                }
+            };
+
+            deactivateConfirm?.addEventListener('click', async () => {
                 if (!deactivateRow) return;
 
                 const row = deactivateRow;
-                const name = row.dataset.name;
-
-                setActive(row, false);
                 deactivateModal?.close();
                 deactivateRow = null;
-                showToast(`${name} deactivated. It is hidden from ${usage} but kept in historical records.`);
+                await updateCategoryActive(row, false);
             });
 
             // ----- Initial paint -----

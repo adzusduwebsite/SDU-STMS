@@ -1,6 +1,7 @@
 @extends('layouts.unit-director')
 
 @php
+    if (false) {
     $officeColors = [
         'ACCA' => '#F59E0B',
         'ACES' => '#10B981',
@@ -58,6 +59,7 @@
     ];
 
     $pendingCount = count($pendingRequests);
+    }
 @endphp
 
 @section('title', 'Account Management | SDU-STMS')
@@ -802,6 +804,11 @@
             const approved = @json($approvedAccounts);
             const rejected = @json($rejectedAccounts);
             const officeColors = @json($officeColors);
+            const csrfToken = @json(csrf_token());
+            const approveUrlTemplate = @json(route('unit-director.accounts.approve', ['account' => '__ID__']));
+            const rejectUrlTemplate = @json(route('unit-director.accounts.reject', ['account' => '__ID__']));
+            const assignUrlTemplate = @json(route('unit-director.accounts.assign', ['account' => '__ID__']));
+            const removeUrlTemplate = @json(route('unit-director.accounts.remove', ['account' => '__ID__']));
 
             const pendingBody = document.getElementById('pendingBody');
             const approvedBody = document.getElementById('approvedBody');
@@ -960,28 +967,44 @@
                 (next || pendingHeading).focus({ preventScroll: true });
             };
 
-            const approveRequest = (row) => {
+            const approveRequest = async (row) => {
+                if (!row) return;
                 const name = row.dataset.name;
                 const office = row.dataset.office;
 
-                approved.unshift({
-                    id: `a-${Date.now()}`,
-                    name,
-                    office,
-                    date: formatDate(),
-                    trainings: 0,
-                });
+                try {
+                    const response = await fetch(approveUrlTemplate.replace('__ID__', row.dataset.rowId), {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to approve account.');
+                        return;
+                    }
 
-                const approvedRow = createApprovedRow(approved[0]);
-                approvedBody.prepend(approvedRow);
+                    const approvedRecord = data.account ?? {
+                        id: row.dataset.rowId,
+                        name,
+                        office,
+                        date: formatDate(),
+                        trainings: 0,
+                    };
 
-                row.remove();
-                updatePendingState();
-                applyOfficeFilter();
-                refreshIcons();
+                    approved.unshift(approvedRecord);
+                    const approvedRow = createApprovedRow(approved[0]);
+                    approvedBody.prepend(approvedRow);
 
-                showToast(`${name} was approved for ${office}.`);
-                focusNextPending();
+                    row.remove();
+                    updatePendingState();
+                    applyOfficeFilter();
+                    refreshIcons();
+
+                    showToast(data.message || `${name} was approved for ${office}.`);
+                    focusNextPending();
+                } catch (error) {
+                    showToast('Unable to approve account.');
+                }
             };
 
             const openReject = (row, trigger) => {
@@ -1010,7 +1033,7 @@
                 }
             });
 
-            document.getElementById('rejectForm')?.addEventListener('submit', (event) => {
+            document.getElementById('rejectForm')?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 if (!rejectRow) return;
@@ -1018,30 +1041,50 @@
                 const row = rejectRow;
                 const reason = document.getElementById('rejectReason').value || 'No reason provided';
                 const notes = document.getElementById('rejectNotes').value.trim();
-                const record = {
-                    id: `r-${Date.now()}`,
-                    name: row.dataset.name,
-                    email: row.dataset.email,
-                    office: row.dataset.office,
-                    date: formatDate(),
-                    reason: reason === 'Other' && notes ? notes : reason,
-                };
 
-                rejected.unshift(record);
-                rejectedList.insertBefore(
-                    createRejectedItem(record),
-                    rejectedList.firstElementChild || rejectedEmptyItem
-                );
+                try {
+                    const response = await fetch(rejectUrlTemplate.replace('__ID__', row.dataset.rowId), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ reason, notes }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to reject request.');
+                        return;
+                    }
 
-                row.remove();
-                updatePendingState();
-                updateRejectedState();
-                refreshIcons();
+                    const record = data.account ?? {
+                        id: row.dataset.rowId,
+                        name: row.dataset.name,
+                        email: row.dataset.email,
+                        office: row.dataset.office,
+                        date: formatDate(),
+                        reason: reason === 'Other' && notes ? notes : reason,
+                    };
 
-                rejectModal?.close();
-                rejectRow = null;
-                showToast(`${record.name}'s request was rejected.`);
-                focusNextPending();
+                    rejected.unshift(record);
+                    rejectedList.insertBefore(
+                        createRejectedItem(record),
+                        rejectedList.firstElementChild || rejectedEmptyItem
+                    );
+
+                    row.remove();
+                    updatePendingState();
+                    updateRejectedState();
+                    refreshIcons();
+
+                    rejectModal?.close();
+                    rejectRow = null;
+                    showToast(data.message || `${record.name}'s request was rejected.`);
+                    focusNextPending();
+                } catch (error) {
+                    showToast('Unable to reject request.');
+                }
             });
 
             // ----- Approved accounts -----
@@ -1144,35 +1187,72 @@
                 }
             });
 
-            document.getElementById('assignForm')?.addEventListener('submit', (event) => {
+            document.getElementById('assignForm')?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 if (!assignRow) return;
 
-                const trainings = Number(assignRow.dataset.trainings || 0) + 1;
-                assignRow.dataset.trainings = String(trainings);
+                try {
+                    const response = await fetch(assignUrlTemplate.replace('__ID__', assignRow.dataset.rowId), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            training: document.getElementById('assignTraining')?.value,
+                            date: document.getElementById('assignDate')?.value,
+                            role: document.getElementById('assignRole')?.value,
+                            notes: document.getElementById('assignNotes')?.value.trim() || null,
+                        }),
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || Object.values(data.errors ?? {})[0]?.[0] || 'Unable to assign training.');
+                        return;
+                    }
 
-                const value = assignRow.querySelector('[data-trainings-value]');
-                if (value) value.textContent = String(trainings);
+                    const trainings = Number(assignRow.dataset.trainings || 0) + 1;
+                    assignRow.dataset.trainings = String(trainings);
+                    const value = assignRow.querySelector('[data-trainings-value]');
+                    if (value) value.textContent = String(trainings);
 
-                const name = assignRow.dataset.name;
-                assignModal?.close();
-                assignRow = null;
-                showToast(`Training assigned to ${name}.`);
+                    const name = assignRow.dataset.name;
+                    assignModal?.close();
+                    assignRow = null;
+                    showToast(data.message || `Training assigned to ${name}.`);
+                } catch (error) {
+                    showToast('Unable to assign training.');
+                }
             });
 
-            document.getElementById('removeConfirm')?.addEventListener('click', () => {
+            document.getElementById('removeConfirm')?.addEventListener('click', async () => {
                 if (!removeRow) return;
 
-                const name = removeRow.dataset.name;
-                removeRow.remove();
-                applyOfficeFilter();
-                refreshIcons();
+                try {
+                    const response = await fetch(removeUrlTemplate.replace('__ID__', removeRow.dataset.rowId), {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to remove account.');
+                        return;
+                    }
 
-                removeModal?.close();
-                removeRow = null;
-                showToast(`${name}'s account was removed.`);
-                officeFilter.focus({ preventScroll: true });
+                    const name = removeRow.dataset.name;
+                    removeRow.remove();
+                    applyOfficeFilter();
+                    refreshIcons();
+
+                    removeModal?.close();
+                    removeRow = null;
+                    showToast(data.message || `${name}'s account was removed.`);
+                    officeFilter.focus({ preventScroll: true });
+                } catch (error) {
+                    showToast('Unable to remove account.');
+                }
             });
 
             // ----- Rejected history -----

@@ -1,6 +1,7 @@
 @extends('layouts.unit-director')
 
 @php
+    if (false) {
     $partnerTypes = [
         'Local Government',
         'National Government',
@@ -59,6 +60,7 @@
             'expires' => now()->subDays(260)->toDateString(),
         ],
     ];
+    }
 @endphp
 
 @section('title', 'Partner Organizations | SDU-STMS')
@@ -295,6 +297,20 @@
                         </div>
 
                         <div class="pt-field">
+                            <label class="pt-label" for="fieldOffice">Lead implementing office <span class="pt-req">*</span></label>
+                            <div class="pt-select-wrap" style="width:100%">
+                                <select id="fieldOffice" class="pt-select">
+                                    <option value="">Select an office</option>
+                                    @foreach ($offices ?? [] as $officeOption)
+                                        <option value="{{ $officeOption }}">{{ $officeOption }}</option>
+                                    @endforeach
+                                </select>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </div>
+                            <p class="pt-error" data-error-for="fieldOffice" hidden></p>
+                        </div>
+
+                        <div class="pt-field">
                             <label class="pt-label" for="fieldExpires">Agreement expiry date <span class="pt-req">*</span></label>
                             <input type="date" id="fieldExpires" class="pt-input">
                             <p class="pt-error" data-error-for="fieldExpires" hidden></p>
@@ -317,8 +333,8 @@
                             <label class="pt-upload" for="fieldDocs">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
                                 <strong>Choose files to attach</strong>
-                                <span>PDF, DOC or DOCX. Only file names are kept in this preview.</span>
-                                <input type="file" id="fieldDocs" accept=".pdf,.doc,.docx" multiple aria-labelledby="fieldDocsLabel">
+                                <span>PDF, DOC, DOCX, PNG, or JPG. Maximum 10 MB per file.</span>
+                                <input type="file" id="fieldDocs" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" multiple aria-labelledby="fieldDocsLabel">
                             </label>
                             <ul id="partnerFormDocs" class="pt-doc-list"></ul>
                         </div>
@@ -354,29 +370,10 @@
 
             const dataElement = $('partnerData');
             let partners = dataElement ? JSON.parse(dataElement.textContent) : [];
-
-            // Preview-only persistence: partner edits stay in this browser.
-            const STORAGE_KEY = 'sdu-director-partners';
-
-            try {
-                const savedPartners = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-
-                if (Array.isArray(savedPartners)) {
-                    partners = savedPartners;
-                }
-            } catch (error) {
-                // Ignore unreadable preview data and fall back to the seeded list.
-            }
-
-            const persist = () => {
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(partners));
-                } catch (error) {
-                    // Storage may be unavailable; the preview still works in memory.
-                }
-            };
-
-            let nextId = partners.reduce((max, partner) => Math.max(max, partner.id), 0) + 1;
+            const csrfToken = @json(csrf_token());
+            const storeUrl = @json(route('unit-director.partners.store'));
+            const updateUrlTemplate = @json(route('unit-director.partners.update', ['partner' => '__ID__']));
+            const destroyUrlTemplate = @json(route('unit-director.partners.destroy', ['partner' => '__ID__']));
 
             const state = { status: 'all', query: '', type: '', sortKey: null, sortDir: null };
             const EXPIRING_DAYS = 90;
@@ -591,10 +588,11 @@
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                                         View
                                     </button>
+                                    ${partner.editable !== false ? `
                                     <button type="button" class="pt-btn pt-btn--edit" data-edit="${partner.id}" aria-label="Edit ${escapeHtml(partner.name)}">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                         Edit
-                                    </button>
+                                    </button>` : ''}
                                 </span>
                             </td>
                         </tr>`;
@@ -715,6 +713,9 @@
                 viewedId = id;
                 viewOpener = opener || document.activeElement;
                 resetRemoveConfirm();
+                const editable = partner.editable !== false;
+                $('partnerRemoveButton').style.display = editable ? '' : 'none';
+                $('partnerEditButton').style.display = editable ? '' : 'none';
 
                 $('partnerViewTitle').textContent = partner.name;
                 $('partnerViewType').textContent = partner.type;
@@ -724,12 +725,13 @@
                 $('partnerViewEmail').textContent = partner.contact_email;
                 $('partnerViewEmail').href = `mailto:${partner.contact_email}`;
 
-                $('partnerViewDocs').innerHTML = partner.documents.length
-                    ? partner.documents.map((name) => `
+                const docs = partner.document_items ?? partner.documents.map((name) => ({ name, url: null }));
+                $('partnerViewDocs').innerHTML = docs.length
+                    ? docs.map((doc) => `
                         <li class="pt-doc-row">
                             ${fileIcon}
-                            <span class="pt-doc-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-                            <button type="button" class="pt-doc-btn" data-doc-open="${escapeHtml(name)}">Open</button>
+                            <span class="pt-doc-name" title="${escapeHtml(doc.name)}">${escapeHtml(doc.name)}</span>
+                            <button type="button" class="pt-doc-btn" data-doc-open="${escapeHtml(doc.url || '')}">Open</button>
                         </li>`).join('')
                     : '<li><p class="pt-doc-empty">No documents attached yet. Edit this partner to add one.</p></li>';
 
@@ -740,9 +742,10 @@
             }
 
             $('partnerViewDocs').addEventListener('click', (event) => {
-                if (event.target.closest('[data-doc-open]')) {
-                    showToast('Document preview is not available yet. Files are not stored in this preview.');
-                }
+                const button = event.target.closest('[data-doc-open]');
+                if (!button) return;
+                if (button.dataset.docOpen) window.open(button.dataset.docOpen, '_blank', 'noopener');
+                else showToast('Document link is not available.');
             });
 
             viewModal.querySelectorAll('[data-view-close]').forEach((button) => button.addEventListener('click', () => closeView()));
@@ -764,16 +767,29 @@
                 $('partnerRemoveButton').focus();
             });
 
-            $('partnerConfirmRemove').addEventListener('click', () => {
+            $('partnerConfirmRemove').addEventListener('click', async () => {
                 const partner = partners.find((item) => item.id === viewedId);
                 if (!partner) return;
 
-                partners = partners.filter((item) => item.id !== viewedId);
-                persist();
-                viewOpener = searchInput;
-                closeView();
-                render();
-                showToast(`${partner.name} was removed.`);
+                try {
+                    const response = await fetch(destroyUrlTemplate.replace('__ID__', partner.id), {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to remove partner.');
+                        return;
+                    }
+
+                    partners = partners.filter((item) => item.id !== viewedId);
+                    viewOpener = searchInput;
+                    closeView();
+                    render();
+                    showToast(data.message || `${partner.name} was removed.`);
+                } catch (error) {
+                    showToast('Unable to remove partner.');
+                }
             });
 
             $('partnerEditButton').addEventListener('click', () => {
@@ -789,6 +805,7 @@
             const fields = {
                 name: $('fieldName'),
                 type: $('fieldType'),
+                office: $('fieldOffice'),
                 expires: $('fieldExpires'),
                 contactName: $('fieldContactName'),
                 contactEmail: $('fieldContactEmail'),
@@ -804,14 +821,14 @@
                 else field.removeAttribute('aria-invalid');
             };
 
-            const clearErrors = () => Object.values(fields).forEach((field) => setError(field, ''));
+            const clearErrors = () => Object.values(fields).filter(Boolean).forEach((field) => setError(field, ''));
 
             const renderFormDocs = () => {
-                $('partnerFormDocs').innerHTML = formDocs.map((name, index) => `
+                $('partnerFormDocs').innerHTML = formDocs.map((doc, index) => `
                     <li class="pt-doc-row">
                         ${fileIcon}
-                        <span class="pt-doc-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-                        <button type="button" class="pt-doc-remove" data-doc-remove="${index}" aria-label="Remove ${escapeHtml(name)}">${removeIcon}</button>
+                        <span class="pt-doc-name" title="${escapeHtml(doc.name)}">${escapeHtml(doc.name)}</span>
+                        <button type="button" class="pt-doc-remove" data-doc-remove="${index}" aria-label="Remove ${escapeHtml(doc.name)}">${removeIcon}</button>
                     </li>`).join('');
             };
 
@@ -822,6 +839,7 @@
 
                 if (!fields.name.value.trim()) add(fields.name, 'Enter the organization name.');
                 if (!fields.type.value) add(fields.type, 'Select a partner type.');
+                if (fields.office && !fields.office.value) add(fields.office, 'Select the lead implementing office.');
                 if (!fields.contactName.value.trim()) add(fields.contactName, 'Enter a contact person.');
 
                 const email = fields.contactEmail.value.trim();
@@ -857,10 +875,13 @@
 
                 fields.name.value = partner?.name ?? '';
                 fields.type.value = partner?.type ?? '';
+                if (fields.office) fields.office.value = partner?.office ?? '';
                 fields.expires.value = partner?.expires ?? '';
                 fields.contactName.value = partner?.contact_name ?? '';
                 fields.contactEmail.value = partner?.contact_email ?? '';
-                formDocs = partner ? [...partner.documents] : [];
+                formDocs = partner
+                    ? (partner.document_items ? partner.document_items.map((doc) => ({ id: doc.id, name: doc.name, url: doc.url })) : partner.documents.map((name) => ({ name })))
+                    : [];
                 renderFormDocs();
 
                 lockScroll();
@@ -873,7 +894,7 @@
 
             $('fieldDocs').addEventListener('change', (event) => {
                 [...event.target.files].forEach((file) => {
-                    if (!formDocs.includes(file.name)) formDocs.push(file.name);
+                    if (!formDocs.some((doc) => doc.name === file.name)) formDocs.push({ name: file.name, file });
                 });
                 event.target.value = '';
                 renderFormDocs();
@@ -892,7 +913,7 @@
                 field.addEventListener('change', () => setError(field, ''));
             });
 
-            form.addEventListener('submit', (event) => {
+            form.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 const errors = validate();
@@ -902,29 +923,41 @@
                     return;
                 }
 
-                const record = {
-                    name: fields.name.value.trim(),
-                    type: fields.type.value,
-                    contact_name: fields.contactName.value.trim(),
-                    contact_email: fields.contactEmail.value.trim(),
-                    documents: [...formDocs],
-                    expires: fields.expires.value,
-                };
-
                 const wasEditing = editingId !== null;
+                const formData = new FormData();
+                formData.append('name', fields.name.value.trim());
+                formData.append('type', fields.type.value);
+                if (fields.office) formData.append('office', fields.office.value);
+                formData.append('expires', fields.expires.value);
+                formData.append('contact_name', fields.contactName.value.trim());
+                formData.append('contact_email', fields.contactEmail.value.trim());
 
                 if (wasEditing) {
-                    partners = partners.map((partner) => (partner.id === editingId ? { ...partner, ...record } : partner));
-                } else {
-                    partners = [{ id: nextId++, ...record }, ...partners];
+                    formData.append('_method', 'PUT');
+                    formDocs.filter((doc) => doc.id).forEach((doc) => formData.append('kept_agreements[]', doc.id));
                 }
+                formDocs.filter((doc) => doc.file).forEach((doc) => formData.append('files[]', doc.file, doc.name));
 
-                persist();
+                try {
+                    const url = wasEditing ? updateUrlTemplate.replace('__ID__', editingId) : storeUrl;
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const firstError = Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save partner.';
+                        showToast(firstError);
+                        return;
+                    }
 
-                formOpener = wasEditing ? formOpener : $('addPartnerButton');
-                closeForm();
-                render();
-                showToast(wasEditing ? `Changes to ${record.name} were saved.` : `${record.name} was added to the directory.`);
+                    closeForm();
+                    showToast(data.message || 'Partner saved.');
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to save partner.');
+                }
             });
 
             formModal.querySelectorAll('[data-form-close]').forEach((button) => button.addEventListener('click', () => closeForm()));

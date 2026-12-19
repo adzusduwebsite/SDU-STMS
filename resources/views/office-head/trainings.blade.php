@@ -8,6 +8,7 @@
 
 @section('content')
     @php
+        if (false) {
         $officeCode = strtoupper((string) (auth()->user()?->office_code ?? 'ACCA'));
         $displayName = auth()->user()?->name ?? 'Carlos Miguel V. Tingson';
 
@@ -141,6 +142,7 @@
         ];
 
         $assignmentRoles = ['Participant', 'Facilitator', 'Organizer', 'Speaker', 'Host/Emcee', 'Documenter'];
+        }
     @endphp
 
     <!-- Header -->
@@ -405,6 +407,8 @@
                         @foreach ($trainings as $training)
                             <tr
                                 data-training-row
+                                data-id="{{ $training['id'] }}"
+                                data-files-items="{{ e(json_encode($training['files'])) }}"
                                 data-title="{{ $training['title'] }}"
                                 data-date="{{ $training['date'] }}"
                                 data-start="{{ $training['start_date'] }}"
@@ -520,11 +524,54 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
-                                    No pending assignments yet.
-                                </td>
-                            </tr>
+                            @forelse ($activeAssignedToMe ?? [] as $assigned)
+                                <tr class="border-t border-slate-100 align-top">
+                                    <td class="px-3 py-3 text-[11px] font-bold text-[#1B2559]">
+                                        <div>{{ $assigned['title'] }}</div>
+                                        <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold
+                                            @if ($assigned['status_key'] === 'overdue') bg-red-100 text-red-700
+                                            @elseif ($assigned['status_key'] === 'awaiting_certificate') bg-indigo-100 text-indigo-700
+                                            @else bg-amber-100 text-amber-800 @endif">
+                                            {{ $assigned['status_label'] }}
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['venue'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['category'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['role'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['start_date'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['end_date'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] leading-snug text-slate-600">{{ $assigned['description'] }}</td>
+                                    <td class="no-print px-3 py-3">
+                                        <div class="flex flex-col gap-1.5">
+                                            @if ($assigned['can_mark_done'])
+                                                <form method="POST" action="{{ route('office-head.assignments.mark-done', ['assignee' => $assigned['id']]) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full rounded-md bg-[#4318FF] px-2 py-1.5 text-[10px] font-bold text-white hover:bg-[#3510D6]">Mark as done</button>
+                                                </form>
+                                            @endif
+                                            @if ($assigned['can_upload'])
+                                                <form method="POST" action="{{ route('office-head.assignments.certificate', ['assignee' => $assigned['id']]) }}" enctype="multipart/form-data" class="space-y-1">
+                                                    @csrf
+                                                    <input type="file" name="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required class="w-full text-[9px] text-[#1B2559]">
+                                                    <button type="submit" class="w-full rounded-md bg-[#10B981] px-2 py-1.5 text-[10px] font-bold text-white hover:bg-[#059669]">Upload certificate</button>
+                                                </form>
+                                            @endif
+                                            @if ($assigned['can_cancel'])
+                                                <form method="POST" action="{{ route('office-head.assignments.cancel', ['assignee' => $assigned['id']]) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full rounded-md bg-slate-100 px-2 py-1.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200">Cancel</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
+                                        No pending assignments yet.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -547,11 +594,30 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
-                                    No completed assignments yet.
-                                </td>
-                            </tr>
+                            @forelse ($completedAssignedToMe ?? [] as $assigned)
+                                <tr class="border-t border-slate-100 align-top">
+                                    <td class="px-3 py-3 text-[11px] font-bold text-[#1B2559]">{{ $assigned['title'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['venue'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['category'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] text-slate-600">{{ $assigned['role'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['start_date'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3 text-[11px] text-slate-600">{{ $assigned['end_date'] }}</td>
+                                    <td class="px-3 py-3 text-[11px] leading-snug text-slate-600">{{ $assigned['description'] }}</td>
+                                    <td class="no-print px-3 py-3">
+                                        @if (! empty($assigned['certificate']))
+                                            <a href="{{ $assigned['certificate']['url'] }}" target="_blank" rel="noopener" class="inline-flex rounded-md bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">View certificate</a>
+                                        @else
+                                            <span class="text-[10px] font-semibold text-slate-400">Completed</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" class="px-4 py-8 text-center text-[13px] text-slate-500">
+                                        No completed assignments yet.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -600,11 +666,29 @@
                         </tr>
                     </thead>
                     <tbody id="staffAssignmentsBody">
-                        <tr id="staffAssignmentsEmpty">
-                            <td colspan="5" class="px-4 py-10 text-center text-[13px] text-slate-500">
-                                No assignments to your staff yet.
-                            </td>
-                        </tr>
+                        @forelse ($assignedByMe ?? [] as $row)
+                            <tr class="border-t border-slate-100">
+                                <td class="px-3 py-3 text-[11px] font-bold text-[#1B2559]">{{ $row['staff_name'] }}</td>
+                                <td class="px-3 py-3 text-[11px] text-slate-600">{{ $row['title'] }}</td>
+                                <td class="px-3 py-3 text-[11px] text-slate-600">{{ $row['role'] }}</td>
+                                <td class="px-3 py-3 text-[11px] text-slate-500">{{ $row['start_date'] }}</td>
+                                <td class="px-3 py-3">
+                                    <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold
+                                        @if ($row['status_key'] === 'completed') bg-emerald-100 text-emerald-700
+                                        @elseif ($row['status_key'] === 'overdue') bg-red-100 text-red-700
+                                        @elseif ($row['status_key'] === 'cancelled') bg-slate-100 text-slate-600
+                                        @else bg-amber-100 text-amber-800 @endif">
+                                        {{ $row['status_label'] }}
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr id="staffAssignmentsEmpty">
+                                <td colspan="5" class="px-4 py-10 text-center text-[13px] text-slate-500">
+                                    No assignments to your staff yet.
+                                </td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>
@@ -625,14 +709,41 @@
                 Certificate of completion files per training/event.
             </p>
 
-            <div class="mt-4 flex min-h-20 flex-col items-center justify-center text-center">
-                <h3 class="text-[14px] font-bold text-[#1B2559]">
-                    No uploaded certificates yet
-                </h3>
-                <p class="mt-1 text-[13px] leading-snug text-slate-500">
-                    Upload your certificate of completion from the Assigned Trainings tab.
-                </p>
-            </div>
+            @if (! empty($uploadedFiles))
+                <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full min-w-[600px] border-collapse text-left">
+                        <thead class="bg-[#F4F7FE]">
+                            <tr>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">File</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Source</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Uploaded</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($uploadedFiles as $file)
+                                <tr class="border-t border-slate-100">
+                                    <td class="px-3 py-2.5 text-[11px] font-semibold text-[#1B2559]">{{ $file['name'] }}</td>
+                                    <td class="px-3 py-2.5 text-[11px] text-slate-600">{{ $file['source'] }}</td>
+                                    <td class="px-3 py-2.5 text-[11px] text-slate-500">{{ $file['uploaded_at'] }}</td>
+                                    <td class="px-3 py-2.5">
+                                        <a href="{{ $file['url'] }}" target="_blank" rel="noopener" class="rounded-md bg-[#EEF2FF] px-2 py-1 text-[10px] font-bold text-[#1A237E]">Open</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="mt-4 flex min-h-20 flex-col items-center justify-center text-center">
+                    <h3 class="text-[14px] font-bold text-[#1B2559]">
+                        No uploaded certificates yet
+                    </h3>
+                    <p class="mt-1 text-[13px] leading-snug text-slate-500">
+                        Upload your certificate of completion from the Assigned Trainings tab.
+                    </p>
+                </div>
+            @endif
         </section>
     </main>
 
@@ -977,6 +1088,11 @@
                         <span id="detailFileCount" class="rounded-full bg-[#EAE7FF] px-2 py-0.5 text-[10px] font-bold text-[#4318FF]"></span>
                     </h3>
                     <div id="detailCertificateFiles" class="mt-3 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white"></div>
+
+                    <form id="trainingCertificateForm" class="mt-3 flex flex-wrap items-center gap-2" enctype="multipart/form-data">
+                        <input type="file" id="trainingCertificateFile" name="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" class="text-[11px] text-[#1B2559]" required>
+                        <button type="submit" class="rounded-lg bg-[#10B981] px-3 py-2 text-[11px] font-bold text-white hover:bg-[#059669]">Upload certificate</button>
+                    </form>
                 </section>
             </div>
         </div>
@@ -1076,27 +1192,46 @@
                     >
                 </div>
 
+                <div class="flex flex-col">
+                    <label for="assignDescription" class="mb-1.5 text-sm font-bold text-[#1B2559]">Description / Objectives <span class="required-marker">*</span></label>
+                    <textarea id="assignDescription" name="description" rows="2" required class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10" placeholder="Describe the goals and expected outcomes..."></textarea>
+                </div>
+
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="flex flex-col">
-                        <label for="assignStartDate" class="mb-1.5 text-sm font-bold text-[#1B2559]">
-                            Start date <span class="text-[11px] font-medium text-slate-400">(optional)</span>
-                        </label>
-                        <input
-                            type="date" id="assignStartDate" name="startDate"
-                            class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm transition
-                                   focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10"
-                        >
+                        <label for="assignDeadline" class="mb-1.5 text-sm font-bold text-[#1B2559]">Deadline <span class="required-marker">*</span></label>
+                        <input type="date" id="assignDeadline" name="deadline" required class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10">
                     </div>
                     <div class="flex flex-col">
-                        <label for="assignEndDate" class="mb-1.5 text-sm font-bold text-[#1B2559]">
-                            End date <span class="text-[11px] font-medium text-slate-400">(optional)</span>
-                        </label>
-                        <input
-                            type="date" id="assignEndDate" name="endDate"
-                            class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm transition
-                                   focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10"
-                        >
+                        <label for="assignCategory" class="mb-1.5 text-sm font-bold text-[#1B2559]">Category <span class="required-marker">*</span></label>
+                        <select id="assignCategory" name="category" required class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10">
+                            <option value="">Select category</option>
+                            @foreach ($trainingCategories as $category)
+                                <option value="{{ $category }}">{{ $category }}</option>
+                            @endforeach
+                        </select>
                     </div>
+                    <div class="flex flex-col">
+                        <label for="assignNature" class="mb-1.5 text-sm font-bold text-[#1B2559]">Nature</label>
+                        <select id="assignNature" name="nature" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10">
+                            <option value="Internal">Internal</option>
+                            <option value="External">External</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col">
+                        <label for="assignScope" class="mb-1.5 text-sm font-bold text-[#1B2559]">Scope</label>
+                        <select id="assignScope" name="scope" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10">
+                            <option value="Local">Local</option>
+                            <option value="Regional">Regional</option>
+                            <option value="National">National</option>
+                            <option value="International">International</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-col">
+                    <label for="assignVenue" class="mb-1.5 text-sm font-bold text-[#1B2559]">Venue <span class="required-marker">*</span></label>
+                    <input type="text" id="assignVenue" name="venue" required placeholder="Training location or room..." class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#4318FF] focus:outline-none focus:ring-4 focus:ring-[#4318FF]/10">
                 </div>
 
                 <div class="flex flex-col">
@@ -1120,10 +1255,10 @@
                         @foreach ($staffMembers as $member)
                             <label class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#1B2559]">
                                 <input
-                                    type="checkbox" name="staff[]" value="{{ $member }}"
+                                    type="checkbox" name="staff[]" value="{{ $member['id'] }}" data-staff-name="{{ $member['name'] }}"
                                     class="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#10B981]"
                                 >
-                                {{ $member }}
+                                {{ $member['name'] }}
                             </label>
                         @endforeach
                     </div>
@@ -1177,6 +1312,10 @@
             ------------------------------------------------------------ */
             const tabs = [...document.querySelectorAll('[data-tab]')];
             const panels = [...document.querySelectorAll('[data-tab-panel]')];
+            const csrfToken = @json(csrf_token());
+            const trainingBaseUrl = @json(url('office-head/trainings'));
+            const assignmentsBaseUrl = @json(url('office-head/assignments'));
+            let detailTrainingId = null;
 
             const setActiveTab = (tab) => {
                 tabs.forEach((item) => {
@@ -1227,8 +1366,14 @@
 
             if (requestedStaff) {
                 document.querySelectorAll('input[name="staff[]"]').forEach((input) => {
-                    if (input.value === requestedStaff) input.checked = true;
+                    if (input.dataset.staffName === requestedStaff || input.value === requestedStaff) input.checked = true;
                 });
+                if (requestedStaff || query.get('assign') === '1') {
+                    window.setTimeout(() => {
+                        const assignModal = document.getElementById('assignTrainingModal');
+                        if (assignModal) openModal('assignTrainingModal', null);
+                    }, 0);
+                }
             }
 
             /* ------------------------------------------------------------
@@ -1396,53 +1541,33 @@
                     setText('detailDescription', row.dataset.description);
                     setText('detailCreated', row.dataset.created);
 
-                    const filesSummary = row.dataset.files || '';
-                    const fileCountMatch = filesSummary.match(/(\d+)\s*files?/i);
-                    const fileCount = fileCountMatch ? Number(fileCountMatch[1]) : 0;
-                    const fileTitle = String(row.dataset.title || 'Training')
-                        .replace(/[^a-z0-9]+/gi, '_')
-                        .replace(/^_+|_+$/g, '');
+                    detailTrainingId = row.dataset.id;
 
-                    setText('detailFileCount', `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`);
+                    let files = [];
+                    try { files = JSON.parse(row.dataset.filesItems || '[]'); } catch (e) { files = []; }
+
+                    setText('detailFileCount', `${files.length} ${files.length === 1 ? 'file' : 'files'}`);
 
                     const certificateFiles = document.getElementById('detailCertificateFiles');
 
                     if (certificateFiles) {
-                        const fileTypes = fileCount >= 3
-                            ? [
-                                { name: `${fileTitle}_Certificate.docx`, type: 'Word Document', icon: 'file-text', color: '#3B82F6' },
-                                { name: `${fileTitle}_EventPhoto1.png`, type: 'Image', icon: 'image', color: '#C026D3' },
-                                { name: `${fileTitle}_EventPhoto2.png`, type: 'Image', icon: 'image', color: '#059669' },
-                            ]
-                            : fileCount === 2
-                                ? [
-                                    { name: `${fileTitle}_Certificate.pdf`, type: 'PDF Document', icon: 'file-text', color: '#EF4444' },
-                                    { name: `${fileTitle}_EventPhoto.png`, type: 'Image', icon: 'image', color: '#059669' },
-                                ]
-                                : fileCount === 1
-                                    ? [{ name: `${fileTitle}_Certificate.pdf`, type: 'PDF Document', icon: 'file-text', color: '#EF4444' }]
-                                    : [];
-
-                        certificateFiles.innerHTML = fileTypes.map((file) => `
-                            <div class="flex min-w-0 items-center gap-3 px-3 py-2">
-                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white" style="background-color: ${file.color}">
-                                    <i data-lucide="${file.icon}" class="h-4 w-4" aria-hidden="true"></i>
-                                </span>
-                                <div class="min-w-0 flex-1">
-                                    <p class="break-all text-[11px] font-semibold leading-snug text-[#1B2559]">${escapeHtml(file.name)}</p>
-                                    <p class="text-[10px] text-slate-500">${escapeHtml(file.type)}</p>
+                        certificateFiles.innerHTML = files.length
+                            ? files.map((file) => `
+                                <div class="flex min-w-0 items-center gap-3 px-3 py-2">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white" style="background-color: #3B82F6">
+                                        <i data-lucide="file-text" class="h-4 w-4" aria-hidden="true"></i>
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="break-all text-[11px] font-semibold leading-snug text-[#1B2559]">${escapeHtml(file.name)}</p>
+                                        <p class="text-[10px] text-slate-500">${escapeHtml(file.type || 'File')}</p>
+                                    </div>
+                                    <a href="${escapeHtml(file.url || '#')}" target="_blank" rel="noopener" aria-label="Open ${escapeHtml(file.name)}"
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-[#1B2559] transition hover:bg-[#EEF2FF]">
+                                        <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
+                                    </a>
                                 </div>
-                                <button
-                                    type="button"
-                                    aria-label="Download ${escapeHtml(file.name)}"
-                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200
-                                           text-[#1B2559] transition hover:bg-[#EEF2FF] focus:outline-none
-                                           focus-visible:ring-2 focus-visible:ring-[#4318FF]/30"
-                                >
-                                    <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                        `).join('');
+                            `).join('')
+                            : '<div class="px-3 py-3 text-[11px] text-slate-500">No certificates uploaded yet.</div>';
 
                         if (window.lucide) {
                             window.lucide.createIcons();
@@ -1463,13 +1588,54 @@
                 });
             });
 
-            document.getElementById('confirmDeleteTrainingButton')?.addEventListener('click', () => {
-                pendingDeleteRow?.remove();
-                pendingDeleteRow = null;
+            document.getElementById('confirmDeleteTrainingButton')?.addEventListener('click', async () => {
+                if (!pendingDeleteRow) return;
 
-                closeModal(document.getElementById('deleteTrainingModal'));
-                applyFilters();
-                showToast('Training record deleted.');
+                try {
+                    const response = await fetch(`${trainingBaseUrl}/${pendingDeleteRow.dataset.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(data.message || 'Unable to delete training record.');
+                        return;
+                    }
+
+                    pendingDeleteRow.remove();
+                    pendingDeleteRow = null;
+                    closeModal(document.getElementById('deleteTrainingModal'));
+                    applyFilters();
+                    showToast(data.message || 'Training record deleted.');
+                } catch (error) {
+                    showToast('Unable to delete training record.');
+                }
+            });
+
+            document.getElementById('trainingCertificateForm')?.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const fileInput = document.getElementById('trainingCertificateFile');
+                if (!detailTrainingId || !fileInput?.files?.length) return;
+
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+
+                try {
+                    const response = await fetch(`${trainingBaseUrl}/${detailTrainingId}/certificate`, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to upload certificate.');
+                        return;
+                    }
+                    showToast(data.message || 'Certificate uploaded successfully.');
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to upload certificate.');
+                }
             });
 
             /* ------------------------------------------------------------
@@ -1555,69 +1721,35 @@
             /* ------------------------------------------------------------
                Add / edit submit (frontend only).
             ------------------------------------------------------------ */
-            trainingForm?.addEventListener('submit', (event) => {
+            trainingForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
-                if (editingRow) {
-                    const start = document.getElementById('trainingStartDate')?.value ?? '';
-                    const end = document.getElementById('trainingEndDate')?.value ?? '';
-                    const startDisplay = formatDisplayDate(start) || start;
-                    const endDisplay = formatDisplayDate(end) || end;
+                const formData = new FormData(trainingForm);
+                const editingId = editingRow?.dataset.id;
+                const url = editingId ? `${trainingBaseUrl}/${editingId}` : trainingBaseUrl;
+                if (editingId) formData.append('_method', 'PUT');
 
-                    const title = document.getElementById('trainingName')?.value.trim() ?? '';
-                    const venue = document.getElementById('trainingVenue')?.value.trim() ?? '';
-                    const nature = document.getElementById('trainingNature')?.value ?? '';
-                    const scope = document.getElementById('trainingScope')?.value ?? '';
-                    const category = document.getElementById('trainingCategory')?.value ?? '';
-                    const type = document.getElementById('trainingRecordType')?.value ?? '';
-                    const description = document.getElementById('trainingDescription')?.value.trim() ?? '';
-                    const dateText = startDisplay && endDisplay && startDisplay !== endDisplay
-                        ? `${startDisplay} - ${endDisplay}`
-                        : (startDisplay || endDisplay || '');
-                    const roleText = [...trainingForm.querySelectorAll('input[name="roles[]"]:checked')]
-                        .map((input) => input.value)
-                        .join(', ');
-
-                    const cells = editingRow.querySelectorAll('td');
-                    const setCell = (index, value) => {
-                        if (cells[index]) cells[index].textContent = value;
-                    };
-
-                    setCell(0, title);
-                    setCell(1, dateText);
-                    setCell(2, roleText);
-                    setCell(3, type);
-                    setCell(4, category);
-                    setCell(5, venue);
-
-                    Object.assign(editingRow.dataset, {
-                        title,
-                        date: dateText,
-                        start: startDisplay,
-                        end: endDisplay,
-                        role: roleText,
-                        type,
-                        category,
-                        venue,
-                        nature,
-                        scope,
-                        description,
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
                     });
-
-                    resetTrainingForm();
-                    closeModal(document.getElementById('addTrainingModal'));
-
-                    if (typeof applyFilters === 'function') {
-                        applyFilters();
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        const firstError = Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to save training record.';
+                        showToast(firstError);
+                        return;
                     }
 
-                    showToast('Training record updated.');
-                    return;
+                    const wasEditing = Boolean(editingId);
+                    resetTrainingForm();
+                    closeModal(document.getElementById('addTrainingModal'));
+                    showToast(data.message || (wasEditing ? 'Training record updated.' : 'Training saved to your records.'));
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to save training record.');
                 }
-
-                resetTrainingForm();
-                closeModal(document.getElementById('addTrainingModal'));
-                showToast('Training saved to your records.');
             });
 
             /* ------------------------------------------------------------
@@ -1654,12 +1786,16 @@
             const assignmentsBody = document.getElementById('staffAssignmentsBody');
             const assignmentsEmpty = document.getElementById('staffAssignmentsEmpty');
 
-            assignmentForm?.addEventListener('submit', (event) => {
+            assignmentForm?.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
                 const title = document.getElementById('assignTrainingTitleInput')?.value.trim() ?? '';
-                const start = document.getElementById('assignStartDate')?.value ?? '';
-                const end = document.getElementById('assignEndDate')?.value ?? '';
+                const description = document.getElementById('assignDescription')?.value.trim() ?? '';
+                const category = document.getElementById('assignCategory')?.value ?? '';
+                const deadline = document.getElementById('assignDeadline')?.value ?? '';
+                const nature = document.getElementById('assignNature')?.value ?? 'Internal';
+                const scope = document.getElementById('assignScope')?.value ?? 'Local';
+                const venue = document.getElementById('assignVenue')?.value.trim() ?? '';
                 const role = document.getElementById('assignRole')?.value ?? 'Participant';
                 const selected = [...assignmentForm.querySelectorAll('input[name="staff[]"]:checked')]
                     .map((checkbox) => checkbox.value);
@@ -1671,36 +1807,38 @@
                     return;
                 }
 
-                selected.forEach((name) => {
-                    const row = document.createElement('tr');
-                    row.className = 'border-t border-slate-100 transition-colors hover:bg-[#FAFBFF]';
-                    row.innerHTML = `
-                        <td class="px-3 py-3 text-[12px] font-semibold leading-[16px] text-[#1B2559]">
-                            <div class="flex items-center gap-2">
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[9px] font-bold text-[#1A237E]">
-                                    ${escapeHtml(initialsOf(name))}
-                                </span>
-                                <span class="truncate">${escapeHtml(name)}</span>
-                            </div>
-                        </td>
-                        <td class="px-3 py-3 text-[11px] leading-[16px] text-slate-600">${escapeHtml(title)}</td>
-                        <td class="px-3 py-3 text-[11px] leading-[16px] text-slate-500">${escapeHtml(role)}</td>
-                        <td class="px-3 py-3 text-[11px] leading-[16px] text-slate-500">${escapeHtml(formatAssignmentRange(start, end))}</td>
-                        <td class="px-3 py-3">
-                            <span class="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#B45309] ring-1 ring-inset ring-[#F59E0B]/30">
-                                Pending
-                            </span>
-                        </td>`;
-
-                    if (assignmentsBody) {
-                        assignmentsBody.insertBefore(row, assignmentsEmpty ?? null);
-                    }
+                const formData = new FormData();
+                formData.append('title', title);
+                formData.append('description', description);
+                formData.append('category', category);
+                formData.append('deadline', deadline);
+                formData.append('nature', nature);
+                formData.append('scope', scope);
+                formData.append('venue', venue);
+                selected.forEach((userId, index) => {
+                    formData.append(`staff[${index}][user_id]`, userId);
+                    formData.append(`staff[${index}][role]`, role);
                 });
 
-                assignmentsEmpty?.classList.add('hidden');
-                assignmentForm.reset();
-                closeModal(document.getElementById('assignTrainingModal'));
-                showToast(`Training assigned to ${selected.length} ${selected.length === 1 ? 'staff member' : 'staff members'}.`);
+                try {
+                    const response = await fetch(@json(route('office-head.assignments.store')), {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: formData,
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        showToast(Object.values(data.errors ?? {})[0]?.[0] || data.message || 'Unable to create assignment.');
+                        return;
+                    }
+
+                    assignmentForm.reset();
+                    closeModal(document.getElementById('assignTrainingModal'));
+                    showToast(data.message || `Training assigned to ${selected.length} staff.`);
+                    window.setTimeout(() => window.location.reload(), 400);
+                } catch (error) {
+                    showToast('Unable to create assignment.');
+                }
             });
 
             /* ------------------------------------------------------------
