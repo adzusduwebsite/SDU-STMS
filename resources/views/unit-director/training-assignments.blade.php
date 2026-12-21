@@ -995,28 +995,28 @@
                 window.print();
             });
 
-            document.querySelector('[data-assignment-export]').addEventListener('click', () => {
+            document.querySelector('[data-assignment-export]').addEventListener('click', async () => {
                 const filtered = getFilteredAssignments();
-                const rows = [
-                    ['Training / Event', 'Office', 'Status', 'Staff Completed', 'Staff Total', 'Assigned Date', 'Due Date', 'Instructions'],
-                    ...filtered.map((assignment) => [
-                        assignment.title,
-                        (assignment.offices || [assignment.office]).join(', '),
-                        assignment.status,
-                        assignment.completed,
-                        assignment.total,
-                        assignment.assigned_date,
-                        assignment.due_date,
-                        assignment.notes,
-                    ]),
-                ];
-                const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\r\n');
-                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = 'training-assignments.csv';
-                link.click();
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                const headers = ['Training / Event', 'Office', 'Status', 'Staff Completed', 'Staff Total', 'Assigned Date', 'Due Date', 'Instructions'];
+                const rows = filtered.map((assignment) => [
+                    assignment.title,
+                    (assignment.offices || [assignment.office]).join(', '),
+                    assignment.status,
+                    assignment.completed,
+                    assignment.total,
+                    assignment.assigned_date,
+                    assignment.due_date,
+                    assignment.notes,
+                ]);
+
+                await window.StmsExport.downloadExcel(
+                    'training-assignments',
+                    'Training Assignments Report',
+                    headers,
+                    rows,
+                    window.StmsExport.generatedMeta('Assignment Board')
+                );
+
                 exportMenu.classList.add('hidden');
                 exportToggle.setAttribute('aria-expanded', 'false');
                 showToast('Filtered assignments exported.');

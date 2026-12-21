@@ -149,8 +149,22 @@
             }
 
             body.print-staff #staffDetailCard,
-            body.print-staff #staffDetailCard * {
+            body.print-staff #staffDetailCard *,
+            body.print-staff #stmsPrintLetterhead,
+            body.print-staff #stmsPrintLetterhead * {
                 visibility: visible;
+            }
+
+            body.print-staff #stmsPrintLetterhead {
+                display: block !important;
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+            }
+
+            body.print-staff #staffDetailCard {
+                margin-top: 140px !important;
             }
 
             body.print-staff #directoryCard {
@@ -1540,22 +1554,27 @@
                 window.print();
             });
 
-            document.getElementById('directoryExportCsv')?.addEventListener('click', () => {
+            document.getElementById('directoryExportCsv')?.addEventListener('click', async () => {
                 const office = offices.find((item) => item.code === activeOffice);
                 if (!office) return;
 
-                downloadCsv([
+                const rows = office.staff.map((member) => [
+                    member.name,
+                    member.role,
+                    member.total,
+                    member.facilitated,
+                    member.participated,
+                    member.organized,
+                    member.speaker,
+                ]);
+
+                await window.StmsExport.downloadExcel(
+                    `directory-${office.code.toLowerCase()}-staff`,
+                    `${office.code} Staff Directory Report`,
                     ['Name', 'Role', 'Total Trainings', 'Facilitated', 'Participated', 'Organized', 'Speaker'],
-                    ...office.staff.map((member) => [
-                        member.name,
-                        member.role,
-                        member.total,
-                        member.facilitated,
-                        member.participated,
-                        member.organized,
-                        member.speaker,
-                    ]),
-                ], `directory-${office.code}-staff.csv`);
+                    rows,
+                    window.StmsExport.generatedMeta(`Office: ${office.code}`)
+                );
 
                 exportModal?.close();
                 showToast(`${office.code} staff records exported.`);
@@ -1594,25 +1613,29 @@
                 window.print();
             });
 
-            document.getElementById('staffExportCsv')?.addEventListener('click', () => {
+            document.getElementById('staffExportCsv')?.addEventListener('click', async () => {
                 const match = detail ? findStaff(detail.officeCode, detail.name) : null;
                 if (!match) return;
 
                 const { office, member } = match;
                 const slug = member.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                const rows = visibleEvents(member).map((event) => [
+                    event.title,
+                    event.dateLabel,
+                    event.role,
+                    event.category,
+                    event.nature,
+                    event.scope,
+                    event.venue,
+                ]);
 
-                downloadCsv([
+                await window.StmsExport.downloadExcel(
+                    `${office.code.toLowerCase()}-${slug}-${view.period.toLowerCase()}-trainings`,
+                    `${member.name} — Training History Report`,
                     ['Training / Event', 'Date', 'Role', 'Category', 'Nature', 'Scope', 'Venue'],
-                    ...visibleEvents(member).map((event) => [
-                        event.title,
-                        event.dateLabel,
-                        event.role,
-                        event.category,
-                        event.nature,
-                        event.scope,
-                        event.venue,
-                    ]),
-                ], `${office.code.toLowerCase()}-${slug}-${view.period.toLowerCase()}-trainings.csv`);
+                    rows,
+                    window.StmsExport.generatedMeta(`${office.code} · ${periodLabel()}`)
+                );
 
                 staffExportModal?.close();
                 showToast(`${member.name}'s trainings exported.`);

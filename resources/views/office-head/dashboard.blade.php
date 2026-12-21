@@ -1300,7 +1300,7 @@
                 filterStaff();
             });
 
-            document.getElementById('exportSelectedStaffButton')?.addEventListener('click', () => {
+            document.getElementById('exportSelectedStaffButton')?.addEventListener('click', async () => {
                 const selected = staffRows.filter((row) => !row.classList.contains('hidden'));
                 if (selected.length === 0) return;
 
@@ -1315,28 +1315,46 @@
                     .filter((checkbox) => checkbox.checked)
                     .map((checkbox) => checkbox.dataset.staffColumn);
                 const headers = ['Name', ...activeColumns.map((column) => columnConfig[column])];
-                const escapeCsv = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-                const lines = [
-                    headers.map(escapeCsv).join(','),
-                    ...selected.map((row) => [
-                        row.querySelector('td:first-child')?.textContent.trim(),
-                        ...activeColumns.map((column) => row.querySelector(`[data-staff-column="${column}"]`)?.textContent.trim()),
-                    ].map(escapeCsv).join(',')),
-                ];
+                const matrix = selected.map((row) => [
+                    row.querySelector('td:first-child')?.textContent.trim(),
+                    ...activeColumns.map((column) => row.querySelector(`[data-staff-column="${column}"]`)?.textContent.trim()),
+                ]);
 
-                const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = 'selected-staff-records.csv';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
+                await window.StmsExport.downloadExcel(
+                    @json($officeCode).toLowerCase() + '-staff-records',
+                    @json($officeCode) + ' Staff Records Report',
+                    headers,
+                    matrix,
+                    window.StmsExport.generatedMeta(@json($displayName) + ' — ' + @json($officeCode))
+                );
             });
 
-            document.getElementById('coverageExportButton')?.addEventListener('click', () => window.print());
-            document.getElementById('performersExportButton')?.addEventListener('click', () => window.print());
+            document.getElementById('coverageExportButton')?.addEventListener('click', async () => {
+                const rows = @json($coverage).map((row) => {
+                    const status = row.covered === 0 ? 'No coverage' : (row.percent < 25 ? 'Low coverage' : 'Covered');
+                    return [row.name, row.covered, row.total, Number(row.percent).toFixed(2) + '%', status];
+                });
+
+                await window.StmsExport.downloadExcel(
+                    @json($officeCode).toLowerCase() + '-training-category-coverage',
+                    'Training Category Coverage Report',
+                    ['Category', 'Covered Staff', 'Total Staff', 'Coverage (%)', 'Status'],
+                    rows,
+                    window.StmsExport.generatedMeta('Scope: ' + @json($officeCode))
+                );
+            });
+
+            document.getElementById('performersExportButton')?.addEventListener('click', async () => {
+                const table = document.getElementById('top-performers-heading')?.closest('article')?.querySelector('table');
+                const { headers, rows } = window.StmsExport.tableToMatrix(table);
+                await window.StmsExport.downloadExcel(
+                    @json($officeCode).toLowerCase() + '-top-performers',
+                    @json($officeCode) + ' Top Performers Report',
+                    headers,
+                    rows,
+                    window.StmsExport.generatedMeta('Scope: ' + @json($officeCode))
+                );
+            });
         });
     </script>
 @endpush

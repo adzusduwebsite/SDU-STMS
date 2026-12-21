@@ -1399,34 +1399,29 @@
             });
 
             /* ------------------------------------------------------------
-               Export the visible table as CSV (frontend only).
+               Export the visible table as Excel with the SDU/ADZU letterhead.
             ------------------------------------------------------------ */
-            document.getElementById('exportButton')?.addEventListener('click', () => {
+            document.getElementById('exportButton')?.addEventListener('click', async () => {
                 const table = document.getElementById('trainingsTable');
 
                 if (!table) {
                     return;
                 }
 
-                const rows = [...table.querySelectorAll('tr:not([data-empty-row])')].map((row) => (
-                    [...row.querySelectorAll('th, td')]
-                        .filter((cell) => !cell.classList.contains('no-print'))
-                        .map((cell) => {
-                            const value = cell.innerText.trim().replace(/"/g, '""');
-                            return `"${value}"`;
-                        })
-                        .join(',')
-                ));
+                const headers = ['Training / Event', 'Date', 'Role', 'Type', 'Category', 'Venue', 'Certificate Files'];
+                const rows = [...table.querySelectorAll('tr[data-training-preview-row]')]
+                    .filter((row) => !row.classList.contains('hidden'))
+                    .map((row) => [...row.querySelectorAll('td')]
+                        .slice(0, 7)
+                        .map((cell) => cell.innerText.trim().replace(/\s+/g, ' ')));
 
-                const blob = new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-
-                link.href = url;
-                link.download = 'my-trainings.csv';
-                link.click();
-
-                URL.revokeObjectURL(url);
+                await window.StmsExport.downloadExcel(
+                    'my-trainings',
+                    'My Trainings Report',
+                    headers,
+                    rows,
+                    window.StmsExport.generatedMeta(@json(auth()->user()?->name ?? 'Staff Member'))
+                );
             });
 
             // Print the active panel (hidden panels don't print).

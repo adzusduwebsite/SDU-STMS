@@ -1012,24 +1012,20 @@
 
             if (!exportButton) return;
 
-            exportButton.addEventListener('click', () => {
-                const escapeValue = (value) => `"${String(value).replaceAll('"', '""')}"`;
-                const csvRows = [
-                    ['Category', 'Covered', 'Total', 'Coverage %'],
-                    ...rows.map((row) => [row.name, row.covered, row.total, row.percent]),
-                ];
+            exportButton.addEventListener('click', async () => {
+                const headers = ['Category', 'Covered Staff', 'Total Staff', 'Coverage (%)', 'Status'];
+                const matrix = rows.map((row) => {
+                    const status = row.covered === 0 ? 'No coverage' : (row.percent < 25 ? 'Low coverage' : 'Covered');
+                    return [row.name, row.covered, row.total, row.percent.toFixed(2) + '%', status];
+                });
 
-                const csv = csvRows.map((row) => row.map(escapeValue).join(',')).join('\n');
-                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-
-                link.href = url;
-                link.download = 'training-category-coverage.csv';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
+                await window.StmsExport.downloadExcel(
+                    'training-category-coverage',
+                    'Training Category Coverage Report',
+                    headers,
+                    matrix,
+                    window.StmsExport.generatedMeta('Scope: SDU-wide')
+                );
             });
         })();
     </script>
@@ -1150,30 +1146,22 @@
                 window.print();
             };
 
-            const exportColumns = (keep) => {
-                const escapeValue = (value) => `"${String(value).replaceAll('"', '""')}"`;
-                const headers = [...table.querySelectorAll('thead th')].filter((cell) => keepColumn(cell, keep));
+            const exportColumns = async (keep) => {
+                const headerCells = [...table.querySelectorAll('thead th')].filter((cell) => keepColumn(cell, keep));
+                const headers = headerCells.map((cell) => cell.textContent.trim());
                 const visibleRows = rows.filter((row) => !row.classList.contains('hidden'));
-
-                const lines = [
-                    headers.map((cell) => escapeValue(cell.textContent.trim())).join(','),
-                    ...visibleRows.map((row) => [...row.querySelectorAll('td[data-col]')]
-                        .filter((cell) => keepColumn(cell, keep))
-                        .map((cell) => escapeValue(cell.textContent.trim()))
-                        .join(',')),
-                ];
-
-                const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
+                const matrix = visibleRows.map((row) => [...row.querySelectorAll('td[data-col]')]
+                    .filter((cell) => keepColumn(cell, keep))
+                    .map((cell) => cell.textContent.trim()));
                 const slug = activeGroup === 'total' ? 'total-staff' : activeGroup.toLowerCase();
 
-                link.href = url;
-                link.download = `${slug}-staff-records.csv`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
+                await window.StmsExport.downloadExcel(
+                    `${slug}-staff-records`,
+                    'Staff Records Report',
+                    headers,
+                    matrix,
+                    window.StmsExport.generatedMeta((labels[activeGroup] ?? activeGroup) + ' — SDU')
+                );
             };
 
             printAllButton.addEventListener('click', () => printColumns(columnChecks.map((box) => box.value)));

@@ -31,6 +31,18 @@
         .event-modal-close svg {
             stroke-width: 3;
         }
+
+        .stms-print-letterhead {
+            display: none;
+        }
+
+        @media print {
+            .stms-print-letterhead {
+                display: block !important;
+                width: 100%;
+                margin: 0 0 12px;
+            }
+        }
     </style>
 
     @stack('styles')
@@ -68,6 +80,10 @@
                 >
                     <i data-lucide="bell" class="h-5 w-5"></i>
                 </button>
+            </div>
+
+            <div id="stmsPrintLetterhead" class="stms-print-letterhead">
+                @include('partials.letterhead')
             </div>
 
             @yield('content')

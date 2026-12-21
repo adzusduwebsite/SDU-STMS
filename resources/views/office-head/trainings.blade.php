@@ -1844,7 +1844,7 @@
             /* ------------------------------------------------------------
                Export the visible table as an Excel-compatible file.
             ------------------------------------------------------------ */
-            document.getElementById('exportButton')?.addEventListener('click', () => {
+            document.getElementById('exportButton')?.addEventListener('click', async () => {
                 const table = document.getElementById('trainingsTable');
 
                 if (!table) {
@@ -1859,33 +1859,16 @@
                     .filter((row) => !row.classList.contains('hidden'))
                     .map((row) => [...row.querySelectorAll('td')]
                         .filter((cell) => !cell.classList.contains('no-print'))
-                        .map((cell) => cell.innerText.trim()));
+                        .map((cell) => cell.innerText.trim().replace(/\s+/g, ' ')));
 
-                const escapeCell = (value) => String(value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
+                await window.StmsExport.downloadExcel(
+                    'my-trainings',
+                    'My Trainings Report',
+                    headers,
+                    bodyRows,
+                    window.StmsExport.generatedMeta(@json($displayName).concat(' — ' + @json($officeCode)))
+                );
 
-                const html = `
-                    <html xmlns:x="urn:schemas-microsoft-com:office:excel">
-                    <head><meta charset="utf-8"></head>
-                    <body>
-                        <table border="1">
-                            <thead><tr>${headers.map((header) => `<th>${escapeCell(header)}</th>`).join('')}</tr></thead>
-                            <tbody>${bodyRows.map((cells) => `<tr>${cells.map((cell) => `<td>${escapeCell(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
-                        </table>
-                    </body>
-                    </html>`;
-
-                const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-
-                link.href = url;
-                link.download = 'my-trainings.xls';
-                link.click();
-
-                URL.revokeObjectURL(url);
                 showToast('Excel export downloaded.');
             });
 

@@ -20,6 +20,18 @@
         }
 
         /* The shared type scale lives in resources/css/app.css. */
+
+        .stms-print-letterhead {
+            display: none;
+        }
+
+        @media print {
+            .stms-print-letterhead {
+                display: block !important;
+                width: 100%;
+                margin: 0 0 12px;
+            }
+        }
     </style>
 
     @stack('styles')
@@ -33,6 +45,10 @@
 
         <!-- Main column -->
         <div class="relative flex min-w-0 flex-1 flex-col">
+            <div id="stmsPrintLetterhead" class="stms-print-letterhead">
+                @include('partials.letterhead')
+            </div>
+
             @yield('content')
 
             <!-- Shared notifications control -->

@@ -1270,7 +1270,7 @@
                 window.print();
             });
 
-            document.getElementById('directoryExportButton')?.addEventListener('click', () => {
+            document.getElementById('directoryExportButton')?.addEventListener('click', async () => {
                 closeDirectoryExportModal();
 
                 const rows = [...document.querySelectorAll('[data-directory-row]')];
@@ -1283,34 +1283,15 @@
                     row.dataset.organized,
                     row.dataset.speaker,
                 ]);
-                const escapeCell = (value) => String(value ?? '')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
                 const period = directoryPeriod?.selectedOptions[0]?.textContent?.trim() || 'Full Year';
-                const html = `
-                    <html xmlns:x="urn:schemas-microsoft-com:office:excel">
-                    <head><meta charset="utf-8"></head>
-                    <body>
-                        <h2>{{ $officeCode }} Staff Directory</h2>
-                        <p>Academic period: ${escapeCell(period)}</p>
-                        <table border="1">
-                            <thead><tr>${header.map((cell) => `<th>${escapeCell(cell)}</th>`).join('')}</tr></thead>
-                            <tbody>${bodyRows.map((row) => `<tr>${row.map((cell) => `<td>${escapeCell(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
-                        </table>
-                    </body>
-                    </html>`;
 
-                const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-
-                link.href = url;
-                link.download = '{{ $officeCode }}-staff-directory.xls';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                URL.revokeObjectURL(url);
+                await window.StmsExport.downloadExcel(
+                    @json($officeCode).toLowerCase() + '-staff-directory',
+                    @json($officeCode) + ' Staff Directory Report',
+                    header,
+                    bodyRows,
+                    window.StmsExport.generatedMeta('Academic period: ' + period)
+                );
             });
         });
     </script>

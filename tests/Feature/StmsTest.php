@@ -320,11 +320,14 @@ class StmsTest extends TestCase
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
 
         $this->actingAs($director)->get(route('unit-director.reports.export', ['format' => 'xls']))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('Ateneo de Zamboanga University')
+            ->assertSee('Social Development Unit — STMS');
 
         $this->actingAs($director)->get(route('unit-director.reports.print'))
             ->assertOk()
-            ->assertSee('ATENEO DE ZAMBOANGA UNIVERSITY');
+            ->assertSee('Ateneo de Zamboanga University')
+            ->assertSee('Social Development Unit — STMS');
     }
 
     public function test_notifications_and_partner_scoping(): void
