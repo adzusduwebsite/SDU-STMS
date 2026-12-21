@@ -11,6 +11,7 @@ use App\Models\TrainingRecord;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -386,6 +387,55 @@ class StmsTest extends TestCase
 
         $this->actingAs($director)->deleteJson(route('unit-director.reports.recycle', ['id' => $recycle[1]['id']]))
             ->assertOk();
+    }
+
+    public function test_superadmin_login_and_password_reset(): void
+    {
+        $this->get('/superadmin')->assertOk();
+
+        $this->post('/superadmin/login', ['password' => 'wrong-password'])
+            ->assertSessionHasErrors('password');
+
+        $this->post('/superadmin/login', ['password' => '1adzusdustms!321'])
+            ->assertRedirect(route('superadmin.accounts'));
+
+        $superAdmin = User::where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
+
+        $this->actingAs($superAdmin)->get(route('superadmin.accounts'))
+            ->assertOk()
+            ->assertSee('Account Management')
+            ->assertSee('director@adzu.edu.ph');
+
+        $staff = $this->user('staff@adzu.edu.ph');
+
+        $this->actingAs($superAdmin)->patchJson(route('superadmin.accounts.password', $staff), [
+            'new_password' => 'newpassword123',
+            'new_password_confirmation' => 'newpassword123',
+        ])->assertOk();
+
+        $this->assertTrue(Hash::check('newpassword123', $staff->fresh()->password));
+
+        $this->post('/logout');
+        $this->post('/login', ['email' => 'staff@adzu.edu.ph', 'password' => 'newpassword123'])
+            ->assertRedirect(route('staff.dashboard'));
+
+        $this->post('/logout');
+        $this->actingAs($staff)->get('/superadmin/accounts')->assertForbidden();
+    }
+
+    public function test_purge_demo_data_keeps_core_and_superadmin(): void
+    {
+        $this->artisan('stms:purge-demo-data', ['--force' => true])->assertSuccessful();
+
+        $this->assertDatabaseCount('training_records', 0);
+        $this->assertDatabaseCount('assignments', 0);
+        $this->assertDatabaseCount('partner_institutions', 0);
+        $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseCount('action_history', 0);
+        $this->assertDatabaseCount('offices', 7);
+        $this->assertGreaterThan(0, Category::count());
+        $this->assertDatabaseHas('users', ['role' => User::ROLE_SUPER_ADMIN]);
+        $this->assertSame(0, User::where('role', '!=', User::ROLE_SUPER_ADMIN)->count());
     }
 
     public function test_catalog_crud(): void

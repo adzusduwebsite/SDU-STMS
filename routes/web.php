@@ -13,6 +13,7 @@ use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TrainingRecordController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -22,7 +23,7 @@ Route::get('/keep-alive', function () {
         DB::select('select 1');
 
         return response('ok', 200);
-    } catch (\Throwable $exception) {
+    } catch (Throwable $exception) {
         return response('database unavailable', 503);
     }
 })->name('keep-alive');
@@ -43,6 +44,14 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+Route::get('/superadmin', [SuperAdminController::class, 'showLogin'])->name('superadmin.login');
+Route::post('/superadmin/login', [SuperAdminController::class, 'login'])->name('superadmin.login.submit');
+Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
+    Route::get('/accounts', [SuperAdminController::class, 'accounts'])->name('accounts');
+    Route::patch('/accounts/{user}/password', [SuperAdminController::class, 'updatePassword'])->whereNumber('user')->name('accounts.password');
+    Route::post('/purge-demo-data', [SuperAdminController::class, 'purgeDemoData'])->name('purge-demo-data');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

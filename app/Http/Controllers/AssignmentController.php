@@ -106,7 +106,7 @@ class AssignmentController extends Controller
         foreach ($data['staff'] as $row) {
             $assignee = $assigneeUsers->get($row['user_id']);
             abort_unless($assignee && $assignee->status === User::STATUS_ACTIVE, 422, 'Selected staff must be active users.');
-            abort_if($assignee->isDirector(), 422, 'The Unit Director cannot be assigned as a staff assignee.');
+            abort_if($assignee->isDirector() || $assignee->isSuperAdmin(), 422, 'This account cannot be assigned as a staff assignee.');
 
             if ($user->isOfficeHead()) {
                 abort_unless($assignee->office_id === $user->office_id, 403, 'Office Heads can only assign training to their own office staff.');

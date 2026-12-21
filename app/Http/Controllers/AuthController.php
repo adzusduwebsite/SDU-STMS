@@ -37,6 +37,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->role === User::ROLE_SUPER_ADMIN) {
+            throw ValidationException::withMessages([
+                'email' => 'Please use the super admin login page.',
+            ]);
+        }
+
         if ($user->status === User::STATUS_PENDING) {
             throw ValidationException::withMessages([
                 'email' => 'Your account is still awaiting Director approval.',

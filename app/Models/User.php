@@ -18,6 +18,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
     public const ROLE_DIRECTOR = 'unit_director';
 
     public const ROLE_OFFICE_HEAD = 'office_head';
@@ -106,6 +108,11 @@ class User extends Authenticatable
         return $this->hasMany(ActionHistory::class);
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
     public function isDirector(): bool
     {
         return $this->role === self::ROLE_DIRECTOR;
@@ -124,6 +131,7 @@ class User extends Authenticatable
     public function dashboardRoute(): string
     {
         return match ($this->role) {
+            self::ROLE_SUPER_ADMIN => 'superadmin.accounts',
             self::ROLE_DIRECTOR => 'unit-director.dashboard',
             self::ROLE_OFFICE_HEAD => 'office-head.dashboard',
             default => 'staff.dashboard',

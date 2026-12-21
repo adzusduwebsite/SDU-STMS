@@ -51,3 +51,5 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: SEED_DEMO_DATA
+        value: true
