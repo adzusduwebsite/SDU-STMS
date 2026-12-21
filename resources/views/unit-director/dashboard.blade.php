@@ -813,11 +813,11 @@
                     <h2 id="requestsModalTitle" class="text-[18px] font-bold text-[#1B2559]">Pending Account Registrations</h2>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button"
+                    <a href="{{ route('unit-director.pending-approvals') }}"
                        class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#10B981] px-3.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#059669]">
                         <i data-lucide="history" class="h-4 w-4" aria-hidden="true"></i>
                         View Detailed History
-                    </button>
+                    </a>
                     <button type="button" data-modal-close aria-label="Close"
                             class="flex h-9 w-9 items-center justify-center rounded-lg text-[#1B2559] transition hover:bg-slate-100">
                         <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>

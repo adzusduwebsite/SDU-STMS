@@ -33,6 +33,7 @@ class TrainingRecordController extends Controller
         $trainingCategories = $this->categoryNames(Category::TYPE_TRAINING);
         $trainingCompetencies = $this->categoryNames(Category::TYPE_COMPETENCY);
         $trainingKnowledgeAreas = $this->categoryNames(Category::TYPE_KNOWLEDGE);
+        $uploadedFiles = $this->uploadedFiles($user);
 
         return view('unit-director.trainings', compact(
             'officeCode',
@@ -42,6 +43,7 @@ class TrainingRecordController extends Controller
             'trainingCategories',
             'trainingCompetencies',
             'trainingKnowledgeAreas',
+            'uploadedFiles',
         ));
     }
 

@@ -1229,24 +1229,44 @@
             renderStaffOptions();
             render();
 
-            /* Prefill from Directories "Assign Training" links. */
+            /* Prefill from Directories / Find Staff "Assign Training" links. */
             const params = new URLSearchParams(window.location.search);
             const prefillOffice = params.get('office');
-            const prefillStaff = params.get('staff');
+            const prefillStaffRaw = params.get('staff');
+            const prefillStaffNames = prefillStaffRaw
+                ? prefillStaffRaw.split(',').map((name) => name.trim()).filter(Boolean)
+                : [];
 
-            if (prefillOffice || prefillStaff) {
+            if (prefillOffice || prefillStaffNames.length) {
                 openAssignmentForm();
 
-                if (prefillOffice) {
-                    const officeButton = assignmentOfficeOptions.querySelector(`[data-assignment-office="${prefillOffice}"]`);
-                    officeButton?.click();
-
-                    if (prefillStaff) {
-                        const staffButton = [...assignmentStaffList.querySelectorAll('[data-toggle-assignment-staff]')]
-                            .find((button) => button.dataset.office === prefillOffice && button.dataset.staffName === prefillStaff);
-                        staffButton?.click();
+                const selectOffice = (office) => {
+                    if (!office) return;
+                    const officeButton = assignmentOfficeOptions.querySelector(`[data-assignment-office="${office}"]`);
+                    if (officeButton && officeButton.getAttribute('aria-pressed') !== 'true') {
+                        officeButton.click();
                     }
-                }
+                };
+
+                if (prefillOffice) selectOffice(prefillOffice);
+
+                prefillStaffNames.forEach((staffName) => {
+                    let office = prefillOffice;
+
+                    if (!office) {
+                        const match = Object.entries(officeStaffOptions)
+                            .find(([, members]) => (members || []).some((member) => member.name === staffName));
+                        office = match?.[0] ?? null;
+                    }
+
+                    if (!office) return;
+
+                    selectOffice(office);
+
+                    const staffButton = [...assignmentStaffList.querySelectorAll('[data-toggle-assignment-staff]')]
+                        .find((button) => button.dataset.office === office && button.dataset.staffName === staffName);
+                    staffButton?.click();
+                });
 
                 history.replaceState({}, '', window.location.pathname);
             }

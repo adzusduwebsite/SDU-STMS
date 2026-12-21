@@ -398,14 +398,41 @@
                 Certificate of completion files per training/event.
             </p>
 
-            <div class="mt-4 flex min-h-20 flex-col items-center justify-center text-center">
-                <h3 class="text-[14px] font-bold text-[#1B2559]">
-                    No uploaded certificates yet
-                </h3>
-                <p class="mt-1 text-[13px] leading-snug text-slate-500">
-                    Certificates you attach to your training records will appear here.
-                </p>
-            </div>
+            @if (! empty($uploadedFiles))
+                <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full min-w-[600px] border-collapse text-left">
+                        <thead class="bg-[#F4F7FE]">
+                            <tr>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">File</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Source</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Uploaded</th>
+                                <th class="px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1B2559]">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($uploadedFiles as $file)
+                                <tr class="border-t border-slate-100">
+                                    <td class="px-3 py-2.5 text-[11px] font-semibold text-[#1B2559]">{{ $file['name'] }}</td>
+                                    <td class="px-3 py-2.5 text-[11px] text-slate-600">{{ $file['source'] }}</td>
+                                    <td class="px-3 py-2.5 text-[11px] text-slate-500">{{ $file['uploaded_at'] }}</td>
+                                    <td class="px-3 py-2.5">
+                                        <a href="{{ $file['url'] }}" target="_blank" rel="noopener" class="rounded-md bg-[#EEF2FF] px-2 py-1 text-[10px] font-bold text-[#1A237E]">Open</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="mt-4 flex min-h-20 flex-col items-center justify-center text-center">
+                    <h3 class="text-[14px] font-bold text-[#1B2559]">
+                        No uploaded certificates yet
+                    </h3>
+                    <p class="mt-1 text-[13px] leading-snug text-slate-500">
+                        Certificates you attach to your training records will appear here.
+                    </p>
+                </div>
+            @endif
         </section>
     </main>
 

@@ -827,9 +827,9 @@
                     </h2>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#10B981] px-3.5 text-[11px] font-bold text-white shadow-sm">
-                        <i data-lucide="history" class="h-4 w-4" aria-hidden="true"></i>
-                        Detailed History
+                    <span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FEF3C7] px-3.5 text-[11px] font-bold text-[#92400E]">
+                        <i data-lucide="clock-3" class="h-4 w-4" aria-hidden="true"></i>
+                        Awaiting Director action
                     </span>
                     <button
                         type="button"
