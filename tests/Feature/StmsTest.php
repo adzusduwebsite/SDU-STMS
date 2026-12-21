@@ -320,10 +320,9 @@ class StmsTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
 
-        $this->actingAs($director)->get(route('unit-director.reports.export', ['format' => 'xls']))
+        $this->actingAs($director)->get(route('unit-director.reports.export', ['format' => 'xlsx']))
             ->assertOk()
-            ->assertSee('Ateneo de Zamboanga University')
-            ->assertSee('Social Development Unit — STMS');
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->actingAs($director)->get(route('unit-director.reports.print'))
             ->assertOk()

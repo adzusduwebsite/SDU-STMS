@@ -1310,7 +1310,14 @@
                 showToast('Excel export downloaded.');
             });
 
-            document.getElementById('printButton')?.addEventListener('click', () => window.print());
+            document.getElementById('printButton')?.addEventListener('click', async () => {
+                const panel = document.querySelector('[data-tab-panel]:not(.hidden)');
+                await window.StmsExport.printContent(
+                    'My Trainings Report',
+                    panel,
+                    window.StmsExport.generatedMeta(@json($displayName) + ' — SDU Director')
+                );
+            });
         });
     </script>
 @endpush

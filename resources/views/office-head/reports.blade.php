@@ -452,7 +452,7 @@
             const deleteTrashedUrlTemplate = @json(route('office-head.reports.recycle.delete', ['id' => '__ID__']));
             const emptyRecycleUrl = @json(route('office-head.reports.recycle.empty'));
             const exportCsvUrl = @json(route('office-head.reports.export', ['format' => 'csv']));
-            const exportXlsUrl = @json(route('office-head.reports.export', ['format' => 'xls']));
+            const exportXlsUrl = @json(route('office-head.reports.export', ['format' => 'xlsx']));
             const printUrl = @json(route('office-head.reports.print'));
             const filter = document.getElementById('reportFilter');
             const countLabel = document.getElementById('reportCount');

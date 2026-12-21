@@ -1424,8 +1424,15 @@
                 );
             });
 
-            // Print the active panel (hidden panels don't print).
-            document.getElementById('printButton')?.addEventListener('click', () => window.print());
+            // Print the active panel with the SDU/ADZU letterhead.
+            document.getElementById('printButton')?.addEventListener('click', async () => {
+                const panel = document.querySelector('[data-tab-panel]:not(.hidden)');
+                await window.StmsExport.printContent(
+                    'My Trainings Report',
+                    panel,
+                    window.StmsExport.generatedMeta(@json(auth()->user()?->name ?? 'Staff Member'))
+                );
+            });
         });
     </script>
 @endpush

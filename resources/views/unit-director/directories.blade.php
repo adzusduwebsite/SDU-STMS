@@ -1549,9 +1549,14 @@
                 exportModal?.open(exportOpen);
             });
 
-            document.getElementById('directoryExportPrint')?.addEventListener('click', () => {
+            document.getElementById('directoryExportPrint')?.addEventListener('click', async () => {
                 exportModal?.close();
-                window.print();
+                const office = offices.find((item) => item.code === activeOffice);
+                await window.StmsExport.printContent(
+                    `${office?.code ?? 'Office'} Staff Directory Report`,
+                    document.getElementById('directoryCard'),
+                    window.StmsExport.generatedMeta(office ? `Office: ${office.code}` : '')
+                );
             });
 
             document.getElementById('directoryExportCsv')?.addEventListener('click', async () => {
@@ -1594,23 +1599,24 @@
                 staffExportModal?.open(sd.export);
             });
 
-            document.getElementById('staffExportPrint')?.addEventListener('click', () => {
+            document.getElementById('staffExportPrint')?.addEventListener('click', async () => {
                 staffExportModal?.close();
 
-                // Open every training so the printout includes its full details.
+                const match = detail ? findStaff(detail.officeCode, detail.name) : null;
+                if (!match) return;
+
                 const previous = [...sd.joinedList.querySelectorAll('details')].map((node) => [node, node.open]);
                 previous.forEach(([node]) => { node.open = true; });
 
-                document.body.classList.add('print-staff');
-
-                const restore = () => {
-                    document.body.classList.remove('print-staff');
+                try {
+                    await window.StmsExport.printContent(
+                        `${match.member.name} — Staff Training Report`,
+                        document.getElementById('staffDetailCard'),
+                        window.StmsExport.generatedMeta(`${match.office.code} · ${periodLabel()}`)
+                    );
+                } finally {
                     previous.forEach(([node, wasOpen]) => { node.open = wasOpen; });
-                    window.removeEventListener('afterprint', restore);
-                };
-
-                window.addEventListener('afterprint', restore);
-                window.print();
+                }
             });
 
             document.getElementById('staffExportCsv')?.addEventListener('click', async () => {

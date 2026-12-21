@@ -270,7 +270,7 @@
             const recycleBody = document.getElementById('recycleBinBody');
             const recycleTotal = document.getElementById('recycleBinTotal');
             const exportCsvUrl = @json(route('staff.reports.export', ['format' => 'csv']));
-            const exportXlsUrl = @json(route('staff.reports.export', ['format' => 'xls']));
+            const exportXlsUrl = @json(route('staff.reports.export', ['format' => 'xlsx']));
             const printUrl = @json(route('staff.reports.print'));
             const activityFilter = document.getElementById('activityFilter');
             const reportRows = [...document.querySelectorAll('[data-report-row]')];

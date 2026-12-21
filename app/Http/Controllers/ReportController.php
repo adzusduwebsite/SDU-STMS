@@ -87,12 +87,12 @@ class ReportController extends Controller
 
         AuditService::record($user, 'exported-report', 'Exported report action history ('.strtoupper($format).').');
 
-        if ($format === 'xls') {
-            $html = ExportService::buildExcelHtml($documentTitle, $headers, $matrix, $meta);
+        if (in_array($format, ['xls', 'xlsx'], true)) {
+            $content = ExportService::buildSpreadsheet($documentTitle, $headers, $matrix, $meta);
 
-            return response($html, 200, [
-                'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="'.$filenameBase.'.xls"',
+            return response($content, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="'.$filenameBase.'.xlsx"',
             ]);
         }
 

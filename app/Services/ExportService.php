@@ -2,6 +2,14 @@
 
 namespace App\Services;
 
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
 class ExportService
 {
     public const UNIVERSITY = 'Ateneo de Zamboanga University';
@@ -84,6 +92,127 @@ class ExportService
             .'<table class="stms-data-grid"><thead><tr>'.$th.'</tr></thead><tbody>'.$trs.'</tbody></table>'
             .'</body>'
             .'</html>';
+    }
+
+    /**
+     * Build a real .xlsx workbook with embedded letterhead images and proper column widths.
+     *
+     * @param  array<int, string|int|float|null>  $headers
+     * @param  array<int, array<int, string|int|float|null>>  $rows
+     */
+    public static function buildSpreadsheet(string $documentTitle, array $headers, array $rows, string $meta = ''): string
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle(mb_substr(trim(preg_replace('/[\\\\\\/\\*\\?\\[\\]:]/', ' ', $documentTitle)), 0, 31) ?: 'Report');
+
+        $colCount = max(1, count($headers));
+        $lastCol = Coordinate::stringFromColumnIndex($colCount);
+        $centerStart = $colCount >= 3 ? 2 : 1;
+        $centerEnd = $colCount >= 3 ? $colCount - 1 : $colCount;
+        $centerStartCol = Coordinate::stringFromColumnIndex($centerStart);
+        $centerEndCol = Coordinate::stringFromColumnIndex($centerEnd);
+
+        foreach ($headers as $index => $header) {
+            $maxLength = mb_strlen((string) $header);
+            foreach ($rows as $row) {
+                foreach (explode("\n", (string) ($row[$index] ?? '')) as $line) {
+                    $maxLength = max($maxLength, mb_strlen($line));
+                }
+            }
+            $sheet->getColumnDimensionByColumn($index + 1)
+                ->setWidth(min(45, max(($index === 0 || $index === $colCount - 1) ? 14 : 12, $maxLength + 3)));
+        }
+
+        $setMerged = function (string $range, string $value, array $font, int $rowHeight) use ($sheet) {
+            if (str_contains($range, ':')) {
+                $sheet->mergeCells($range);
+            }
+            $start = explode(':', $range)[0];
+            $sheet->setCellValue($start, $value);
+            $sheet->getStyle($start)->applyFromArray([
+                'font' => $font,
+                'alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'wrapText' => true],
+            ]);
+            $sheet->getRowDimension((int) preg_replace('/[^0-9]/', '', $start))->setRowHeight($rowHeight);
+        };
+
+        $centerRange = fn (int $row) => $centerStartCol.$row.':'.$centerEndCol.$row;
+        $fullRange = fn (int $row) => 'A'.$row.':'.$lastCol.$row;
+
+        $setMerged($centerRange(1), self::UNIVERSITY, ['name' => 'Arial', 'size' => 16, 'bold' => true, 'color' => ['argb' => 'FF1A237E']], 26);
+        $setMerged($centerRange(2), self::ADDRESS, ['name' => 'Arial', 'size' => 10, 'color' => ['argb' => 'FF333333']], 18);
+        $setMerged($centerRange(3), self::OFFICE_SUBTITLE, ['name' => 'Arial', 'size' => 11, 'bold' => true, 'color' => ['argb' => 'FF222222']], 22);
+        $sheet->getRowDimension(4)->setRowHeight(6);
+        $setMerged($fullRange(5), $documentTitle, ['name' => 'Arial', 'size' => 13, 'bold' => true, 'color' => ['argb' => 'FF111827']], 22);
+        $setMerged($fullRange(6), $meta, ['name' => 'Arial', 'size' => 9, 'color' => ['argb' => 'FF555555']], 16);
+        $sheet->getRowDimension(7)->setRowHeight(6);
+
+        $headerRowNumber = 8;
+        $sheet->getRowDimension($headerRowNumber)->setRowHeight(24);
+        $headerStyle = [
+            'font' => ['name' => 'Arial', 'size' => 10, 'bold' => true, 'color' => ['argb' => 'FF1B2559']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFF4F7FE']],
+            'alignment' => ['horizontal' => 'left', 'vertical' => 'center', 'wrapText' => true],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['argb' => 'FF9CA3AF']]],
+        ];
+        foreach ($headers as $index => $header) {
+            $coordinate = Coordinate::stringFromColumnIndex($index + 1).$headerRowNumber;
+            $sheet->setCellValue($coordinate, (string) $header);
+            $sheet->getStyle($coordinate)->applyFromArray($headerStyle);
+        }
+
+        $rowNumber = $headerRowNumber + 1;
+        foreach ($rows as $row) {
+            foreach ($row as $index => $value) {
+                $coordinate = Coordinate::stringFromColumnIndex($index + 1).$rowNumber;
+                $sheet->setCellValue($coordinate, $value ?? '');
+                $sheet->getStyle($coordinate)->applyFromArray([
+                    'font' => ['name' => 'Arial', 'size' => 10, 'color' => ['argb' => 'FF111827']],
+                    'alignment' => ['horizontal' => 'left', 'vertical' => 'top', 'wrapText' => true],
+                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['argb' => 'FF9CA3AF']]],
+                ]);
+            }
+            $rowNumber++;
+        }
+
+        $logoPath = public_path('images/Logo.png');
+        if (is_file($logoPath)) {
+            $drawing = new Drawing;
+            $drawing->setPath($logoPath);
+            $drawing->setHeight(70);
+            $drawing->setCoordinates('A1');
+            $drawing->setOffsetX(6);
+            $drawing->setOffsetY(4);
+            $drawing->setWorksheet($sheet);
+        }
+
+        $sealPath = public_path('images/Ateneo_de_Zamboanga_University_seal.png');
+        if (is_file($sealPath)) {
+            $drawing = new Drawing;
+            $drawing->setPath($sealPath);
+            $drawing->setHeight(70);
+            $drawing->setCoordinates($lastCol.'1');
+            $drawing->setOffsetX(6);
+            $drawing->setOffsetY(4);
+            $drawing->setWorksheet($sheet);
+        }
+
+        $sheet->freezePane('A'.($headerRowNumber + 1));
+        $sheet->getPageSetup()
+            ->setOrientation($colCount > 6 ? PageSetup::ORIENTATION_LANDSCAPE : PageSetup::ORIENTATION_PORTRAIT)
+            ->setFitToWidth(1)
+            ->setFitToHeight(0)
+            ->setFitToPage(true);
+
+        $writer = new Xlsx($spreadsheet);
+        $temp = tempnam(sys_get_temp_dir(), 'stms_xlsx_');
+        $writer->save($temp);
+        $content = file_get_contents($temp);
+        @unlink($temp);
+        $spreadsheet->disconnectWorksheets();
+
+        return $content === false ? '' : $content;
     }
 
     /**

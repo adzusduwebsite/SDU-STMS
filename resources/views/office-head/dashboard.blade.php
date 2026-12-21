@@ -1280,19 +1280,31 @@
             columnCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', syncColumns));
             syncColumns();
 
-            document.getElementById('printAllStaffButton')?.addEventListener('click', () => {
+            const staffPrintCard = document.getElementById('staffSearch')?.closest('article');
+
+            document.getElementById('printAllStaffButton')?.addEventListener('click', async () => {
                 staffRows.forEach((row) => {
                     row.classList.remove('staff-print-hidden');
                     row.classList.remove('hidden');
                 });
-                window.print();
+                await window.StmsExport.printContent(
+                    @json($officeCode) + ' Staff Records',
+                    staffPrintCard,
+                    window.StmsExport.generatedMeta(@json($displayName) + ' — ' + @json($officeCode))
+                );
+                filterStaff();
             });
 
-            document.getElementById('printSelectedStaffButton')?.addEventListener('click', () => {
+            document.getElementById('printSelectedStaffButton')?.addEventListener('click', async () => {
                 staffRows.forEach((row) => {
                     row.classList.toggle('staff-print-hidden', row.classList.contains('hidden'));
                 });
-                window.print();
+                await window.StmsExport.printContent(
+                    @json($officeCode) + ' Staff Records',
+                    staffPrintCard,
+                    window.StmsExport.generatedMeta(@json($displayName) + ' — ' + @json($officeCode))
+                );
+                staffRows.forEach((row) => row.classList.remove('staff-print-hidden'));
             });
 
             window.addEventListener('afterprint', () => {

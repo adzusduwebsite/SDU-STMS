@@ -102,7 +102,7 @@ Route::middleware(['auth', 'role:unit_director'])->prefix('unit-director')->name
     Route::match(['put', 'patch'], '/catalogs/{section}/{category}', [CatalogController::class, 'update'])->whereIn('section', ['training-categories', 'knowledge-categories', 'competencies'])->whereNumber('category')->name('catalogs.update');
 
     Route::get('/reports', [ReportController::class, 'director'])->name('reports');
-    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls'])->name('reports.export');
+    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls', 'xlsx'])->name('reports.export');
     Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
     Route::post('/reports/clear', [ReportController::class, 'clear'])->name('reports.clear');
     Route::get('/reports/recycle', [ReportController::class, 'recycle'])->name('reports.recycle');
@@ -143,7 +143,7 @@ Route::middleware(['auth', 'role:office_head'])->prefix('office-head')->name('of
     Route::get('/my-competencies', [CompetencyController::class, 'officeHeadMyCompetencies'])->name('my-competencies');
 
     Route::get('/reports', [ReportController::class, 'officeHead'])->name('reports');
-    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls'])->name('reports.export');
+    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls', 'xlsx'])->name('reports.export');
     Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
     Route::post('/reports/clear', [ReportController::class, 'clear'])->name('reports.clear');
     Route::get('/reports/recycle', [ReportController::class, 'recycle'])->name('reports.recycle');
@@ -171,7 +171,7 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->grou
     Route::get('/my-competencies', [CompetencyController::class, 'staffMyCompetencies'])->name('my-competencies');
 
     Route::get('/reports', [ReportController::class, 'staff'])->name('reports');
-    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls'])->name('reports.export');
+    Route::get('/reports/export/{format?}', [ReportController::class, 'export'])->whereIn('format', ['csv', 'xls', 'xlsx'])->name('reports.export');
     Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
     Route::post('/reports/clear', [ReportController::class, 'clear'])->name('reports.clear');
     Route::get('/reports/recycle', [ReportController::class, 'recycle'])->name('reports.recycle');

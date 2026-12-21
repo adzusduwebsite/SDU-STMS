@@ -377,7 +377,7 @@
             const deleteTrashedUrlTemplate = @json(route('unit-director.reports.recycle.delete', ['id' => '__ID__']));
             const emptyRecycleUrl = @json(route('unit-director.reports.recycle.empty'));
             const exportCsvUrl = @json(route('unit-director.reports.export', ['format' => 'csv']));
-            const exportXlsUrl = @json(route('unit-director.reports.export', ['format' => 'xls']));
+            const exportXlsUrl = @json(route('unit-director.reports.export', ['format' => 'xlsx']));
             const printUrl = @json(route('unit-director.reports.print'));
             const filter = document.getElementById('reportFilter');
             const countLabel = document.getElementById('reportCount');

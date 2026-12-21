@@ -1152,7 +1152,15 @@
                 window.location.href = `${trainingsUrl}?${params.toString()}`;
             });
 
-            sd.export.addEventListener('click', () => window.print());
+            sd.export.addEventListener('click', async () => {
+                const card = document.getElementById('staffDetailCard');
+                const name = document.getElementById('staffDetailName')?.textContent?.trim() || 'Staff';
+                await window.StmsExport.printContent(
+                    `${name} — Staff Training Report`,
+                    card,
+                    window.StmsExport.generatedMeta(@json($officeCode))
+                );
+            });
 
             document.addEventListener('keydown', (event) => {
                 if (event.key === 'Escape' && staffDetailView && !staffDetailView.classList.contains('hidden')) {
@@ -1265,9 +1273,14 @@
                 }
             });
 
-            document.getElementById('directoryPrintButton')?.addEventListener('click', () => {
+            document.getElementById('directoryPrintButton')?.addEventListener('click', async () => {
                 closeDirectoryExportModal();
-                window.print();
+                const period = directoryPeriod?.selectedOptions[0]?.textContent?.trim() || 'Full Year';
+                await window.StmsExport.printContent(
+                    @json($officeCode) + ' Staff Directory Report',
+                    document.getElementById('directoryView'),
+                    window.StmsExport.generatedMeta('Academic period: ' + period)
+                );
             });
 
             document.getElementById('directoryExportButton')?.addEventListener('click', async () => {

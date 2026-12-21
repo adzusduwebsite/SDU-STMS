@@ -989,10 +989,16 @@
                 }
             });
 
-            document.querySelector('[data-assignment-print]').addEventListener('click', () => {
+            document.querySelector('[data-assignment-print]').addEventListener('click', async () => {
                 exportMenu.classList.add('hidden');
                 exportToggle.setAttribute('aria-expanded', 'false');
-                window.print();
+                const board = [...document.querySelectorAll('.assignment-print-card')]
+                    .find((card) => card.querySelector('#incompleteAssignmentsBody'));
+                await window.StmsExport.printContent(
+                    'Training Assignments Report',
+                    board,
+                    window.StmsExport.generatedMeta('Assignment Board')
+                );
             });
 
             document.querySelector('[data-assignment-export]').addEventListener('click', async () => {

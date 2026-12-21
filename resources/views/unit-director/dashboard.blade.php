@@ -1130,20 +1130,23 @@
             columnChecks.forEach((box) => box.addEventListener('change', syncOptionButtons));
 
             // Hide unchecked columns only while the print dialog is open, then restore them.
-            const printColumns = (keep) => {
+            const printColumns = async (keep) => {
                 const cells = [...table.querySelectorAll('[data-col]')];
 
                 cells.forEach((cell) => {
                     if (!keepColumn(cell, keep)) cell.classList.add('col-off');
                 });
 
-                const restore = () => {
+                try {
+                    const title = `${labels[activeGroup] ?? activeGroup ?? 'Staff'} Records`;
+                    await window.StmsExport.printContent(
+                        title,
+                        panel,
+                        window.StmsExport.generatedMeta('SDU Director Dashboard')
+                    );
+                } finally {
                     cells.forEach((cell) => cell.classList.remove('col-off'));
-                    window.removeEventListener('afterprint', restore);
-                };
-
-                window.addEventListener('afterprint', restore);
-                window.print();
+                }
             };
 
             const exportColumns = async (keep) => {
