@@ -215,27 +215,6 @@ class ExportService
         return $content === false ? '' : $content;
     }
 
-    /**
-     * @return array<int, array<int, string>>
-     */
-    public static function csvPreamble(string $documentTitle, string $meta = ''): array
-    {
-        $rows = [
-            [self::UNIVERSITY],
-            [self::ADDRESS],
-            [self::OFFICE_SUBTITLE],
-            [$documentTitle],
-        ];
-
-        if ($meta !== '') {
-            $rows[] = [$meta];
-        }
-
-        $rows[] = [];
-
-        return $rows;
-    }
-
     private static function fileDataUri(string $path, string $mime): string
     {
         if (! is_file($path)) {

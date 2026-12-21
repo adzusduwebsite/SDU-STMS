@@ -40,7 +40,7 @@
                 'time' => '3:15 PM',
                 'action' => 'Exported report',
                 'type' => 'exported-report',
-                'details' => 'Exported ' . $officeCode . ' directory CSV with 1st Semester (Aug - Dec) filter.',
+                'details' => 'Exported ' . $officeCode . ' directory Excel report with 1st Semester (Aug - Dec) filter.',
             ],
             [
                 'date' => 'May 2, 2026',
@@ -160,17 +160,6 @@
                     <div class="flex flex-wrap items-center gap-2 xl:justify-end">
                         <button
                             type="button"
-                            id="exportReportButton"
-                            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
-                                   text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
-                                   focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
-                        >
-                            <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
-                            Export CSV
-                        </button>
-
-                        <button
-                            type="button"
                             id="exportExcelButton"
                             class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
                                    text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
@@ -189,7 +178,7 @@
                                    focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
                         >
                             <i data-lucide="printer" class="h-4 w-4" aria-hidden="true"></i>
-                            Print
+                            Print / Save as PDF
                         </button>
 
                         <button
@@ -451,7 +440,6 @@
             const restoreUrlTemplate = @json(route('office-head.reports.recycle.restore', ['id' => '__ID__']));
             const deleteTrashedUrlTemplate = @json(route('office-head.reports.recycle.delete', ['id' => '__ID__']));
             const emptyRecycleUrl = @json(route('office-head.reports.recycle.empty'));
-            const exportCsvUrl = @json(route('office-head.reports.export', ['format' => 'csv']));
             const exportXlsUrl = @json(route('office-head.reports.export', ['format' => 'xlsx']));
             const printUrl = @json(route('office-head.reports.print'));
             const filter = document.getElementById('reportFilter');
@@ -648,13 +636,7 @@
                 window.open(`${printUrl}?type=${encodeURIComponent(type)}`, '_blank', 'noopener');
             });
 
-            // Export CSV / Excel of the filtered records (server-generated).
-            document.getElementById('exportReportButton')?.addEventListener('click', () => {
-                const type = filter?.value ?? 'all';
-                window.location.href = `${exportCsvUrl}?type=${encodeURIComponent(type)}`;
-                showToast('Report action history exported as CSV.');
-            });
-
+            // Export Excel (.xlsx) of the filtered records (server-generated).
             document.getElementById('exportExcelButton')?.addEventListener('click', () => {
                 const type = filter?.value ?? 'all';
                 window.location.href = `${exportXlsUrl}?type=${encodeURIComponent(type)}`;

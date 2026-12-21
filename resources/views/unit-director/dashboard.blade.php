@@ -1004,7 +1004,7 @@
 @endsection
 
 @push('scripts')
-    {{-- Coverage CSV export --}}
+    {{-- Coverage Excel export --}}
     <script>
         (() => {
             const exportButton = document.querySelector('[data-coverage-export]');

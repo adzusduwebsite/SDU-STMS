@@ -836,7 +836,7 @@
                     Print / Export
                 </h2>
                 <p class="mt-1 text-[12px] leading-snug text-slate-500">
-                    Print the selected office directory or export its staff records as a CSV file.
+                    Print the selected office directory or export its staff records as an Excel (.xlsx) file.
                 </p>
 
                 <button
@@ -870,7 +870,7 @@
                                focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
                     >
                         <i data-lucide="download" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
-                        Export staff records (CSV)
+                        Export staff records (Excel)
                     </button>
 
                     <button
@@ -938,7 +938,7 @@
                                focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
                     >
                         <i data-lucide="download" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
-                        Export trainings (CSV)
+                        Export trainings (Excel)
                     </button>
 
                     <button

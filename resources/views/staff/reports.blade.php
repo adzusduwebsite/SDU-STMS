@@ -58,17 +58,6 @@
                 <div class="flex w-full flex-wrap items-center justify-end gap-2 xl:w-auto">
                     <button
                         type="button"
-                        id="exportReportButton"
-                        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
-                               text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
-                               focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40"
-                    >
-                        <i data-lucide="download" class="h-4 w-4" aria-hidden="true"></i>
-                        Export CSV
-                    </button>
-
-                    <button
-                        type="button"
                         id="exportExcelButton"
                         class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-3.5
                                text-[12px] font-bold text-white shadow-sm transition hover:bg-[#059669]
@@ -87,7 +76,7 @@
                                focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
                     >
                         <i data-lucide="printer" class="h-4 w-4" aria-hidden="true"></i>
-                        Print
+                        Print / Save as PDF
                     </button>
 
                     <button
@@ -269,7 +258,6 @@
             const emptyRecycleUrl = @json(route('staff.reports.recycle.empty'));
             const recycleBody = document.getElementById('recycleBinBody');
             const recycleTotal = document.getElementById('recycleBinTotal');
-            const exportCsvUrl = @json(route('staff.reports.export', ['format' => 'csv']));
             const exportXlsUrl = @json(route('staff.reports.export', ['format' => 'xlsx']));
             const printUrl = @json(route('staff.reports.print'));
             const activityFilter = document.getElementById('activityFilter');
@@ -292,10 +280,6 @@
 
             document.getElementById('printReportButton')?.addEventListener('click', () => {
                 window.open(`${printUrl}?type=${encodeURIComponent(activityFilter?.value ?? 'all')}`, '_blank', 'noopener');
-            });
-
-            document.getElementById('exportReportButton')?.addEventListener('click', () => {
-                window.location.href = `${exportCsvUrl}?type=${encodeURIComponent(activityFilter?.value ?? 'all')}`;
             });
 
             document.getElementById('exportExcelButton')?.addEventListener('click', () => {

@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -66,7 +65,7 @@ class ReportController extends Controller
         return view('staff.reports', compact('reports', 'actionTypes'));
     }
 
-    public function export(Request $request, string $format = 'csv'): StreamedResponse|Response
+    public function export(Request $request, string $format = 'xlsx'): Response
     {
         $filter = $request->query('type', 'all');
         $rows = collect($this->reportRows($request))
@@ -85,33 +84,14 @@ class ReportController extends Controller
             $row['date'], $row['time'], $row['action'], $row['details'], $row['performed_by'],
         ])->all();
 
-        AuditService::record($user, 'exported-report', 'Exported report action history ('.strtoupper($format).').');
+        AuditService::record($user, 'exported-report', 'Exported report action history (Excel).');
 
-        if (in_array($format, ['xls', 'xlsx'], true)) {
-            $content = ExportService::buildSpreadsheet($documentTitle, $headers, $matrix, $meta);
+        $content = ExportService::buildSpreadsheet($documentTitle, $headers, $matrix, $meta);
 
-            return response($content, 200, [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="'.$filenameBase.'.xlsx"',
-            ]);
-        }
-
-        return response()->streamDownload(function () use ($headers, $matrix, $documentTitle, $meta) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            foreach (ExportService::csvPreamble($documentTitle, $meta) as $preambleRow) {
-                fputcsv($handle, $preambleRow);
-            }
-
-            fputcsv($handle, $headers);
-
-            foreach ($matrix as $row) {
-                fputcsv($handle, $row);
-            }
-
-            fclose($handle);
-        }, $filenameBase.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response($content, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filenameBase.'.xlsx"',
+        ]);
     }
 
     public function print(Request $request): View

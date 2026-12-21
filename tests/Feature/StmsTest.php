@@ -316,10 +316,6 @@ class StmsTest extends TestCase
     {
         $director = $this->user('director@adzu.edu.ph');
 
-        $this->actingAs($director)->get(route('unit-director.reports.export', ['format' => 'csv']))
-            ->assertOk()
-            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
-
         $this->actingAs($director)->get(route('unit-director.reports.export', ['format' => 'xlsx']))
             ->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

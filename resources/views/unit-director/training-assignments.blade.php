@@ -452,7 +452,7 @@
                             </button>
                             <button type="button" data-assignment-export class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-[11px] font-semibold text-[#1B2559] hover:bg-slate-50">
                                 <i data-lucide="download" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                                Export CSV
+                                Export Excel
                             </button>
                         </div>
                     </div>
