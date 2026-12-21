@@ -14,7 +14,18 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TrainingRecordController;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/keep-alive', function () {
+    try {
+        DB::select('select 1');
+
+        return response('ok', 200);
+    } catch (\Throwable $exception) {
+        return response('database unavailable', 503);
+    }
+})->name('keep-alive');
 
 Route::get('/', function () {
     if (auth()->check()) {
